@@ -1730,8 +1730,8 @@
       theme: 'dark',
       displayMode: '$',
       rangeFilter: 'ALL',
-      calYear: 2026,
-      calMonth: 10,
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
       symbolFilter: 'ALL',
       strategyFilter: 'ALL',
       profileName: 'Trader',
@@ -2813,7 +2813,7 @@
     document.getElementById('fullPrevMonthBtn').addEventListener('click', () => shiftMonth(-1));
     document.getElementById('fullNextMonthBtn').addEventListener('click', () => shiftMonth(1));
     document.getElementById('thisMonthBtn').addEventListener('click', () => {
-      state.calYear = 2026; state.calMonth = 10;
+      const _nowCal = new Date(); state.calYear = _nowCal.getFullYear(); state.calMonth = _nowCal.getMonth();
       renderCalendar(computeMetrics(getFilteredTrades()));
     });
 
