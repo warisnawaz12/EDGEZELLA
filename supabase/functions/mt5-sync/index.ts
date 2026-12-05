@@ -121,16 +121,28 @@ Deno.serve(async (req) => {
     const breakeven = archivedTrades.filter((t) => Number(t.pnl) === 0).length;
     const totalPnl = archivedTrades.reduce((sum, t) => sum + (Number(t.pnl) || 0), 0);
     const decided = wins + losses;
-    const monthlyMap = new Map<string, { trades: number; wins: number; losses: number; breakeven: number; pnl: number }>();
+    const monthlyMap = new Map<string, { trades: number; wins: number; losses: number; breakeven: number; pnl: number; net_r: number; r_count: number }>();
+    let totalR = 0;
+    let rCount = 0;
 
     for (const trade of archivedTrades) {
       const month = String(trade.date || "").slice(0, 7) || "Unknown";
-      const item = monthlyMap.get(month) || { trades: 0, wins: 0, losses: 0, breakeven: 0, pnl: 0 };
+      const item = monthlyMap.get(month) || { trades: 0, wins: 0, losses: 0, breakeven: 0, pnl: 0, net_r: 0, r_count: 0 };
       item.trades += 1;
       item.pnl += Number(trade.pnl) || 0;
       if (Number(trade.pnl) > 0) item.wins += 1;
       else if (Number(trade.pnl) < 0) item.losses += 1;
       else item.breakeven += 1;
+      const rMatch = String(trade.notes || "").match(/\\[R:([^|\\]]+)/);
+      if (rMatch) {
+        const rValue = Number.parseFloat(rMatch[1].replace(/R$/i, ""));
+        if (Number.isFinite(rValue)) {
+          item.net_r += rValue;
+          item.r_count += 1;
+          totalR += rValue;
+          rCount += 1;
+        }
+      }
       monthlyMap.set(month, item);
     }
 
@@ -141,9 +153,14 @@ Deno.serve(async (req) => {
       breakeven,
       win_rate: decided ? Number(((wins / decided) * 100).toFixed(2)) : 0,
       total_pnl: Number(totalPnl.toFixed(2)),
+      net_r: Number(totalR.toFixed(2)),
+      average_r: rCount ? Number((totalR / rCount).toFixed(2)) : 0,
       months: Array.from(monthlyMap.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([month, stats]) => ({
         month,
         ...stats,
+        pnl: Number(stats.pnl.toFixed(2)),
+        net_r: Number(stats.net_r.toFixed(2)),
+        average_r: stats.r_count ? Number((stats.net_r / stats.r_count).toFixed(2)) : 0,
         win_rate: stats.wins + stats.losses ? Number(((stats.wins / (stats.wins + stats.losses)) * 100).toFixed(2)) : 0,
       })),
     };
