@@ -1434,7 +1434,7 @@
       <div class="glass-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="text-sm font-bold theme-text">Account Performance Archive</h3>
-          <p class="text-[11px] theme-sub mt-1">Complete historical records stay saved here when an MT5 account is disconnected.</p>
+          <p class="text-[11px] theme-sub mt-1">Permanent monthly DEMO and REAL reports. Manual and MT5-synced trades stay separated by account.</p>
         </div>
         <button id="refreshArchivesBtn" class="px-3 py-2 rounded-lg accent-btn text-xs font-semibold">Refresh History</button>
       </div>
@@ -1546,6 +1546,13 @@
             <label class="block text-[11px] theme-sub mb-1">Net P&amp;L ($)</label>
             <input type="number" step="0.01" id="tPnl" placeholder="250 or -120" required class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text" />
           </div>
+        </div>
+        <div>
+          <label class="block text-[11px] theme-sub mb-1">Account</label>
+          <select id="tAccountType" required class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text font-semibold">
+            <option value="DEMO">DEMO account</option>
+            <option value="REAL">REAL account</option>
+          </select>
         </div>
         <div>
           <label class="block text-[11px] theme-sub mb-1">Outcome</label>
@@ -2654,61 +2661,155 @@
     }
 
     let archivePerformanceChart = null;
+    let archiveSelectedAccount = 'DEMO';
 
     function archiveEscape(value) {
       return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function archiveTradeStats(trades) {
+      let wins = 0, losses = 0, breakeven = 0, netR = 0, totalPnl = 0, peak = 0, equity = 0, maxDrawdown = 0;
+      const enriched = trades.map(t => {
+        const note = String(t.notes || '');
+        const match = note.match(/\[R:([^|\]]+)\|([^\]]+)\]/);
+        const r = match ? (parseFloat(match[1]) || 0) : (Number(t.pnl) < 0 ? -1 : (Number(t.pnl) > 0 ? 1 : 0));
+        const outcome = match ? match[2].toUpperCase() : (Number(t.pnl) < 0 ? 'SL' : (Number(t.pnl) > 0 ? 'TP' : 'BE'));
+        const pnl = Number(t.pnl) || 0;
+        if (outcome === 'BE' || pnl === 0) breakeven++;
+        else if (outcome === 'SL' || pnl < 0) losses++;
+        else wins++;
+        netR += r; totalPnl += pnl; equity += pnl; peak = Math.max(peak, equity);
+        maxDrawdown = Math.max(maxDrawdown, peak - equity);
+        return { ...t, pnl, archiveR: r, archiveOutcome: outcome, equity };
+      });
+      const count = enriched.length;
+      return {
+        trades: enriched, total_trades: count, wins, losses, breakeven, total_pnl: totalPnl,
+        win_rate: count ? wins / count * 100 : 0, net_r: netR,
+        average_r: count ? netR / count : 0, max_drawdown: maxDrawdown,
+        equity_curve: enriched.map((t, i) => ({ label: String(i + 1), equity: t.equity }))
+      };
+    }
+
+    async function saveMonthlyAccountArchives() {
+      if (!sbClient || !currentUser) return;
+      const { data, error } = await sbClient.from('trades').select('*')
+        .not('account_type', 'is', null).order('date', { ascending: true });
+      if (error) { console.warn('Monthly archive snapshot skipped:', error.message); return; }
+      const groups = new Map();
+      (data || []).forEach(row => {
+        const account = String(row.account_type || '').toUpperCase();
+        const date = String(row.date || '').slice(0, 10);
+        if (!['DEMO', 'REAL'].includes(account) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        const month = date.slice(0, 7);
+        const key = account + '|' + month;
+        if (!groups.has(key)) groups.set(key, { account, month, trades: [] });
+        groups.get(key).trades.push(row);
+      });
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      for (const group of groups.values()) {
+        const stats = archiveTradeStats(group.trades.map(unpackTrade));
+        const finalized = group.month < currentMonth;
+        const payload = {
+          user_id: currentUser.id,
+          account_type: group.account,
+          month_start: group.month + '-01',
+          month_label: new Date(group.month + '-01T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase(),
+          trade_count: stats.total_trades,
+          summary: {
+            total_trades: stats.total_trades, wins: stats.wins, losses: stats.losses,
+            breakeven: stats.breakeven, total_pnl: stats.total_pnl,
+            win_rate: stats.win_rate, net_r: stats.net_r, average_r: stats.average_r,
+            max_drawdown: stats.max_drawdown,
+            daily_pnl: group.trades.reduce((acc, t) => {
+              const day = String(t.date || '').slice(0, 10);
+              acc[day] = (acc[day] || 0) + (Number(t.pnl) || 0);
+              return acc;
+            }, {}),
+            equity_curve: stats.equity_curve
+          },
+          trades: stats.trades.map(t => ({
+            id: t.id, date: t.date, symbol: t.symbol, side: t.side,
+            pnl: t.pnl, outcome: t.archiveOutcome, r_multiple: t.archiveR,
+            strategy: t.strategy || '', notes: t.notes || '', source: t.source || 'manual'
+          })),
+          finalized,
+          finalized_at: finalized ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString()
+        };
+        const { error: upsertError } = await sbClient.from('trade_monthly_archives')
+          .upsert(payload, { onConflict: 'user_id,account_type,month_start' });
+        if (upsertError) console.warn('Monthly archive save failed:', upsertError.message);
+      }
+    }
+
+    function renderArchiveMonthCard(archive, index) {
+      const summary = archive.summary || {};
+      const trades = Array.isArray(archive.trades) ? archive.trades : [];
+      const daily = summary.daily_pnl || {};
+      const monthDate = new Date(String(archive.month_start).slice(0, 10) + 'T12:00:00');
+      const year = monthDate.getFullYear(), month = monthDate.getMonth();
+      const firstDay = new Date(year, month, 1).getDay();
+      const days = new Date(year, month + 1, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) cells.push('<div class="min-h-[48px] rounded-md theme-card opacity-30"></div>');
+      for (let day = 1; day <= days; day++) {
+        const key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const pnl = Number(daily[key]) || 0;
+        const hasTrade = Object.prototype.hasOwnProperty.call(daily, key);
+        const tone = !hasTrade ? 'theme-card theme-sub' : pnl >= 0 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-400 border border-rose-500/20';
+        cells.push('<div class="min-h-[48px] rounded-md p-1.5 ' + tone + '"><div class="text-[10px] font-bold">' + day + '</div>' + (hasTrade ? '<div class="text-[9px] font-semibold mt-1">' + (pnl >= 0 ? '+' : '') + fmtMoney(pnl) + '</div>' : '') + '</div>');
+      }
+      const tradeRows = trades.slice().reverse().map(t =>
+        '<tr class="border-t theme-border"><td class="py-2 pr-2 text-[10px] theme-sub">' + archiveEscape(t.date) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.symbol) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.side) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.outcome || '') + '</td><td class="py-2 px-2 text-[10px] theme-text text-right">' + (Number(t.r_multiple) >= 0 ? '+' : '') + (Number(t.r_multiple) || 0).toFixed(2) + 'R</td><td class="py-2 pl-2 text-[10px] text-right font-bold ' + (Number(t.pnl) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(t.pnl) || 0) + '</td></tr>'
+      ).join('');
+      return '<article class="glass-card p-4 space-y-4 anim-fade-up" style="animation-delay:' + (index * 70) + 'ms">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-sm font-black theme-text">' + archiveEscape(archive.month_label) + ' — ' + archiveEscape(archive.account_type) + ' TRACK RECORD</div><div class="text-[10px] theme-sub mt-1">' + (archive.finalized ? 'MONTH FINALIZED' : 'LIVE MONTH · UPDATES WITH EACH SYNC') + ' · ' + (Number(archive.trade_count) || 0) + ' trades saved</div></div><span class="text-[9px] px-2 py-1 rounded-full ' + (archive.finalized ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400') + '">' + (archive.finalized ? 'SAVED' : 'IN PROGRESS') + '</span></div>' +
+        '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+        [['Net P&L',fmtMoney(Number(summary.total_pnl)||0)],['Win Rate',(Number(summary.win_rate)||0).toFixed(1)+'%'],['Wins / Losses',(summary.wins||0)+' / '+(summary.losses||0)],['Net R',(Number(summary.net_r)||0).toFixed(2)+'R'],['Total Trades',summary.total_trades||0],['Breakeven',summary.breakeven||0],['Average R',(Number(summary.average_r)||0).toFixed(2)+'R'],['Max Drawdown',fmtMoney(Number(summary.max_drawdown)||0)]]
+        .map(([label,value]) => '<div class="theme-card border theme-border rounded-lg p-3"><div class="text-[9px] uppercase theme-sub">' + label + '</div><div class="text-sm font-extrabold theme-text mt-1">' + value + '</div></div>').join('') +
+        '</div><div><div class="text-xs font-bold theme-text mb-2">P&L Calendar</div><div class="grid grid-cols-7 gap-1 mb-1">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => '<div class="text-center text-[9px] theme-sub">' + d + '</div>').join('') + '</div><div class="grid grid-cols-7 gap-1">' + cells.join('') + '</div></div>' +
+        '<div class="h-44"><div class="text-xs font-bold theme-text mb-2">Equity Curve</div><canvas id="archive-equity-' + index + '"></canvas></div>' +
+        '<details class="border-t theme-border pt-3"><summary class="cursor-pointer text-xs font-semibold accent-text">View complete trade list (' + trades.length + ')</summary><div class="overflow-x-auto mt-2"><table class="w-full min-w-[480px]"><thead><tr class="text-[9px] uppercase theme-sub text-left"><th>Date</th><th>Symbol</th><th>Side</th><th>Outcome</th><th class="text-right">R</th><th class="text-right">P&L</th></tr></thead><tbody>' + (tradeRows || '<tr><td colspan="6" class="py-3 text-xs theme-sub">No trades saved.</td></tr>') + '</tbody></table></div></details></article>';
     }
 
     async function renderAccountArchives() {
       const host = document.getElementById('accountArchivesContent');
       if (!host) return;
       if (!sbClient || !currentUser) {
-        host.innerHTML = '<div class="glass-card p-5 text-xs theme-sub">Sign in to view saved account archives.</div>';
+        host.innerHTML = '<div class="glass-card p-5 text-xs theme-sub">Sign in to view monthly account archives.</div>';
         return;
       }
-      host.innerHTML = '<div class="glass-card p-5 text-xs theme-sub">Loading archived performance…</div>';
-      const { data, error } = await sbClient.from('trade_archives').select('*').order('archived_at', { ascending: false });
+      host.innerHTML = '<div class="glass-card p-5 text-xs theme-sub">Saving and loading monthly track records…</div>';
+      await saveMonthlyAccountArchives();
+      const { data, error } = await sbClient.from('trade_monthly_archives').select('*').order('month_start', { ascending: false });
       if (error) {
-        host.innerHTML = '<div class="glass-card p-5 text-xs text-rose-400">Archive history unavailable: ' + archiveEscape(error.message) + '<br><span class="theme-sub">Run the trade archive SQL migration in Supabase first.</span></div>';
+        host.innerHTML = '<div class="glass-card p-5 text-xs text-rose-400">Monthly archive unavailable: ' + archiveEscape(error.message) + '</div>';
         return;
       }
-      if (!data || !data.length) {
-        host.innerHTML = '<div class="glass-card p-6 text-center"><div class="text-3xl mb-2">▤</div><div class="text-sm font-bold theme-text">No archived accounts yet</div><p class="text-xs theme-sub mt-1">When you disconnect an account, its complete performance history will appear here.</p></div>';
-        return;
-      }
-
-      const allMonths = [];
-      host.innerHTML = data.map((archive, index) => {
-        const summary = archive.summary || {};
-        const months = Array.isArray(summary.months) ? summary.months : [];
-        months.forEach(m => allMonths.push({ label: (archive.account_type || 'MT5') + ' · ' + m.month, pnl: Number(m.pnl) || 0 }));
-        const monthRows = months.length ? months.map(m => {
-          const pnl = Number(m.pnl) || 0;
-          return '<tr class="border-t theme-border"><td class="py-2 pr-3 text-xs theme-text">' + archiveEscape(m.month) + '</td><td class="py-2 px-2 text-xs text-right theme-text">' + (Number(m.trades) || 0) + '</td><td class="py-2 px-2 text-xs text-right text-emerald-400">' + (Number(m.wins) || 0) + '</td><td class="py-2 px-2 text-xs text-right text-rose-400">' + (Number(m.losses) || 0) + '</td><td class="py-2 px-2 text-xs text-right theme-text">' + (Number(m.win_rate) || 0).toFixed(1) + '%</td><td class="py-2 px-2 text-xs text-right theme-text">' + (Number(m.net_r) || 0).toFixed(2) + 'R</td><td class="py-2 pl-2 text-xs text-right font-bold ' + (pnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(pnl) + '</td></tr>';
-        }).join('') : '<tr><td colspan="6" class="py-3 text-xs theme-sub">No monthly trade data in this archive.</td></tr>';
-        const archivedTrades = Array.isArray(archive.trades) ? archive.trades : [];
-        const tradeRows = archivedTrades.slice().reverse().map(t => '<tr class="border-t theme-border"><td class="py-2 pr-2 text-[10px] theme-sub">' + archiveEscape(t.date) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.symbol) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.side) + '</td><td class="py-2 pl-2 text-[10px] text-right font-bold ' + (Number(t.pnl) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(t.pnl) || 0) + '</td></tr>').join('');
-        return '<article class="glass-card p-4 space-y-4 anim-fade-up" style="animation-delay:' + (index * 80) + 'ms">' +
-          '<div class="flex flex-wrap justify-between gap-2"><div><div class="flex items-center gap-2"><span class="text-sm font-black theme-text">' + archiveEscape(archive.account_type) + ' ACCOUNT ARCHIVE</span><span class="text-[9px] px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400">SAVED</span></div><p class="text-[10px] theme-sub mt-1">MT5 Login: ' + archiveEscape(archive.mt5_login || 'Not recorded') + ' · Archived: ' + new Date(archive.archived_at).toLocaleString() + '</p></div><div class="text-right"><div class="text-[10px] uppercase theme-sub">Net P&amp;L</div><div class="text-xl font-black ' + ((Number(summary.total_pnl) || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(summary.total_pnl) || 0) + '</div></div></div>' +
-          '<div class="grid grid-cols-2 md:grid-cols-5 gap-2">' +
-          [['Total Trades',summary.total_trades],['Wins',summary.wins],['Losses',summary.losses],['Breakeven',summary.breakeven],['Win Rate',(Number(summary.win_rate)||0).toFixed(1)+'%'],['Net R',(Number(summary.net_r)||0).toFixed(2)+'R'],['Average R',(Number(summary.average_r)||0).toFixed(2)+'R']].map(([label,value]) => '<div class="theme-card border theme-border rounded-lg p-3"><div class="text-[9px] uppercase theme-sub">' + label + '</div><div class="text-base font-extrabold theme-text mt-1">' + (value ?? 0) + '</div></div>').join('') +
-          '</div><div><h4 class="text-xs font-bold theme-text mb-2">Monthly Performance</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px]"><thead><tr class="text-[9px] uppercase theme-sub text-left"><th class="pb-2">Month</th><th class="pb-2 text-right">Trades</th><th class="pb-2 text-right">Wins</th><th class="pb-2 text-right">Losses</th><th class="pb-2 text-right">Win rate</th><th class="pb-2 text-right">Net R</th><th class="pb-2 text-right">Net P&amp;L</th></tr></thead><tbody>' + monthRows + '</tbody></table></div></div>' +
-          '<details class="border-t theme-border pt-3"><summary class="cursor-pointer text-xs font-semibold accent-text">View saved trades (' + archivedTrades.length + ')</summary><div class="overflow-x-auto mt-2"><table class="w-full min-w-[360px]"><thead><tr class="text-[9px] uppercase theme-sub text-left"><th class="pb-2">Date</th><th class="pb-2">Symbol</th><th class="pb-2">Side</th><th class="pb-2 text-right">P&amp;L</th></tr></thead><tbody>' + (tradeRows || '<tr><td colspan="4" class="py-3 text-xs theme-sub">No trades saved.</td></tr>') + '</tbody></table></div></details></article>';
-      }).join('');
-
-      const chartCard = document.createElement('div');
-      chartCard.className = 'glass-card p-4';
-      chartCard.innerHTML = '<div class="text-xs font-bold theme-text mb-3">Archived Monthly P&amp;L</div><div class="h-64"><canvas id="archiveMonthlyChart"></canvas></div>';
-      host.prepend(chartCard);
-      const canvas = document.getElementById('archiveMonthlyChart');
-      if (canvas && window.Chart) {
-        if (archivePerformanceChart) archivePerformanceChart.destroy();
-        archivePerformanceChart = new Chart(canvas, {
-          type: 'bar',
-          data: { labels: allMonths.map(m => m.label), datasets: [{ label: 'Net P&L', data: allMonths.map(m => m.pnl), borderRadius: 5, backgroundColor: allMonths.map(m => m.pnl >= 0 ? 'rgba(16,185,129,.72)' : 'rgba(244,63,94,.72)') }] },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8', maxRotation: 45, minRotation: 0 }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.12)' } } } }
+      const archives = data || [];
+      const filtered = archives.filter(a => a.account_type === archiveSelectedAccount);
+      host.innerHTML = '<div class="flex gap-2">' +
+        ['DEMO','REAL'].map(account => '<button type="button" data-archive-account="' + account + '" class="flex-1 px-4 py-3 rounded-lg border text-xs font-black ' + (archiveSelectedAccount === account ? 'bg-indigo-600 border-indigo-500 text-white' : 'theme-card theme-border theme-text') + '">' + account + ' ARCHIVES</button>').join('') +
+        '</div>' +
+        (filtered.length ? filtered.map(renderArchiveMonthCard).join('') :
+          '<div class="glass-card p-6 text-center"><div class="text-3xl mb-2">▤</div><div class="text-sm font-bold theme-text">No ' + archiveSelectedAccount + ' monthly records yet</div><p class="text-xs theme-sub mt-1">Account-tagged manual and MT5 trades will appear here automatically after sync.</p></div>') +
+        (archives.some(a => !['DEMO','REAL'].includes(a.account_type)) ? '' : '');
+      host.querySelectorAll('[data-archive-account]').forEach(button => button.addEventListener('click', () => {
+        archiveSelectedAccount = button.dataset.archiveAccount;
+        renderAccountArchives();
+      }));
+      if (archivePerformanceChart) { archivePerformanceChart.destroy(); archivePerformanceChart = null; }
+      filtered.forEach((archive, index) => {
+        const canvas = document.getElementById('archive-equity-' + index);
+        const points = (archive.summary && archive.summary.equity_curve) || [];
+        if (!canvas || !window.Chart || !points.length) return;
+        new Chart(canvas, {
+          type: 'line',
+          data: { labels: points.map(p => p.label), datasets: [{ label: 'Account equity change', data: points.map(p => p.equity), borderColor: '#818cf8', backgroundColor: 'rgba(129,140,248,.12)', fill: true, tension: .25, pointRadius: 1 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.12)' } } } }
         });
-      }
+      });
     }
 
     document.getElementById('refreshArchivesBtn')?.addEventListener('click', renderAccountArchives);
@@ -2895,6 +2996,8 @@
       e.preventDefault();
       const newTrade = {
         id: 't_' + Date.now(),
+        account_type: document.getElementById('tAccountType').value,
+        source: 'manual',
         date: document.getElementById('tDate').value,
         symbol: document.getElementById('tSymbol').value.trim().toUpperCase(),
         side: document.getElementById('tSide').value,
@@ -3284,6 +3387,7 @@
         t.date || '',
         (t.symbol || '').trim().toUpperCase(),
         (t.side || '').trim().toUpperCase(),
+        (t.account_type || 'UNASSIGNED').toUpperCase(),
         (Number(t.pnl) || 0).toFixed(2)
       ].join('|');
     }
@@ -3324,6 +3428,7 @@
               user_id: currentUser.id,
               date: tr.date, symbol: tr.symbol, side: tr.side,
               entry: tr.entry || 0, exit: tr.exit || 0, pnl: tr.pnl,
+              account_type: tr.account_type || null,
               strategy: tr.strategy || 'Discretionary', notes: packNotes(tr)
             }]).select().single();
             if (insErr) {
@@ -3343,6 +3448,7 @@
         if (nRes.data) state.notes = nRes.data;
         if (pRes.data) state.playbook = pRes.data;
         saveState();
+        await saveMonthlyAccountArchives();
         renderAll();
         showToast(pushedCount > 0 ? `Uploaded ${pushedCount} & synced ${state.trades.length} trades!` : `Synced ${state.trades.length} cloud trades!`);
         return true;
@@ -3361,7 +3467,7 @@
         _pendingSyncRefs.add(localRef);
       }
       try {
-        const payload = table === 'trades' ? { ...row, notes: packNotes(row), user_id: currentUser.id } : { ...row, user_id: currentUser.id };
+        const payload = table === 'trades' ? { ...row, account_type: row.account_type || localRef?.account_type || null, notes: packNotes(row), user_id: currentUser.id } : { ...row, user_id: currentUser.id };
         const { data, error } = await sbClient.from(table).insert([payload]).select().single();
         if (error) {
           showToast('Cloud save error: ' + error.message);
@@ -3385,6 +3491,7 @@
           date: last.date, symbol: last.symbol, side: last.side,
           entry: last.entry, exit: last.exit, pnl: last.pnl,
           outcome: last.outcome, rMultiple: last.rMultiple,
+          account_type: last.account_type || null,
           strategy: last.strategy, notes: last.notes
         }, last);
       }
