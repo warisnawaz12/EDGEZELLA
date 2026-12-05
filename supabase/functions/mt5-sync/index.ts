@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
       if (Number(trade.pnl) > 0) item.wins += 1;
       else if (Number(trade.pnl) < 0) item.losses += 1;
       else item.breakeven += 1;
-      const rMatch = String(trade.notes || "").match(/\\[R:([^|\\]]+)/);
+      const rMatch = String(trade.notes || "").match(/\[R:([^|\]]+)/);
       if (rMatch) {
         const rValue = Number.parseFloat(rMatch[1].replace(/R$/i, ""));
         if (Number.isFinite(rValue)) {
