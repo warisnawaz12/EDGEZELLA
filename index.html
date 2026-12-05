@@ -1645,6 +1645,24 @@
           <div class="text-emerald-400 font-bold">● Connected to Supabase</div>
           <div id="authUserEmail" class="theme-sub mt-0.5 break-all"></div>
         </div>
+        <div class="p-3 rounded-lg theme-card border theme-border space-y-2">
+          <div class="font-bold theme-text">Exness MT5 Auto Sync</div>
+          <p class="theme-sub text-[10px]">Create a private connection token for one MT5 account. Keep it secret.</p>
+          <select id="mt5AccountType" class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text">
+            <option value="DEMO">DEMO account</option>
+            <option value="REAL">REAL account</option>
+          </select>
+          <button type="button" id="mt5CreateConnectionBtn" class="w-full py-2 rounded-lg bg-indigo-600 text-white font-semibold">Create MT5 Connection</button>
+          <div id="mt5ConnectionStatus" class="hidden text-[10px] theme-sub break-words"></div>
+          <div id="mt5TokenWrap" class="hidden space-y-1">
+            <label class="text-[10px] text-amber-400">One-time token — copy it now</label>
+            <div class="flex gap-1">
+              <input id="mt5TokenValue" readonly class="min-w-0 flex-1 theme-card border theme-border rounded px-2 py-1.5 text-[10px] theme-text" />
+              <button type="button" id="mt5CopyTokenBtn" class="px-3 rounded bg-emerald-600 text-white">Copy</button>
+            </div>
+            <p class="text-[10px] text-amber-400">Never share this token. It grants trade-upload access for this account type.</p>
+          </div>
+        </div>
         <button id="authSignOutBtn" class="w-full py-2 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-400 font-semibold">Sign Out</button>
       </div>
     </div>
@@ -3312,6 +3330,44 @@
         } else {
           msg.textContent = 'Account created! Agar Supabase mein Confirm Email ON hai toh usay OFF kar ke dobara Sign In karo.';
         }
+      }
+    });
+
+    document.getElementById('mt5CreateConnectionBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('mt5CreateConnectionBtn');
+      const status = document.getElementById('mt5ConnectionStatus');
+      const tokenWrap = document.getElementById('mt5TokenWrap');
+      tokenWrap.classList.add('hidden');
+      status.classList.remove('hidden');
+      status.textContent = 'Creating secure connection...';
+      btn.disabled = true;
+      try {
+        if (!sbClient || !currentUser) throw new Error('Sign in to EDGEZELLA first.');
+        const accountType = document.getElementById('mt5AccountType').value;
+        const { data, error } = await sbClient.functions.invoke('mt5-sync', {
+          body: { action: 'create_connection', account_type: accountType }
+        });
+        if (error) throw error;
+        if (!data || !data.token) throw new Error((data && data.error) || 'Could not create connection.');
+        document.getElementById('mt5TokenValue').value = data.token;
+        tokenWrap.classList.remove('hidden');
+        status.textContent = accountType + ' connection created. Copy the token now; it cannot be displayed again.';
+      } catch (err) {
+        status.textContent = 'Connection error: ' + (err.message || 'Please try again.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('mt5CopyTokenBtn').addEventListener('click', async () => {
+      const value = document.getElementById('mt5TokenValue').value;
+      try {
+        await navigator.clipboard.writeText(value);
+        document.getElementById('mt5ConnectionStatus').textContent = 'Token copied. Store it privately.';
+      } catch (e) {
+        document.getElementById('mt5TokenValue').select();
+        document.execCommand('copy');
+        document.getElementById('mt5ConnectionStatus').textContent = 'Copy attempted. Verify it was copied.';
       }
     });
 
