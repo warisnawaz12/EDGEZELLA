@@ -77,9 +77,12 @@ bool SendDeal(const ulong ticket)
    double pnl = profit + commission + swap;
    double volume = HistoryDealGetDouble(ticket, DEAL_VOLUME);
    long login = AccountInfoInteger(ACCOUNT_LOGIN);
+   long tradeMode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
+   string accountType = (tradeMode == ACCOUNT_TRADE_MODE_REAL) ? "REAL" : "DEMO";
    string date = StringSubstr(IsoTime(close_time), 0, 10);
 
    string trade = "{";
+   trade += "\"account_type\":\"" + accountType + "\",";
    trade += "\"external_id\":\"" + (string)ticket + "\",";
    trade += "\"position_id\":\"" + (string)position_id + "\",";
    trade += "\"mt5_login\":\"" + (string)login + "\",";
