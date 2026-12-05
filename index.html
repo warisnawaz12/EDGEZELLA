@@ -834,6 +834,10 @@
           <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
           <span>Reports</span>
         </button>
+        <button data-tab="archives" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-gray-400 hover:text-white hover:bg-white/5">
+          <i data-lucide="archive" class="w-4 h-4"></i>
+          <span>Account Archives</span>
+        </button>
         <button data-tab="playbook" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-gray-400 hover:text-white hover:bg-white/5">
           <i data-lucide="compass" class="w-4 h-4"></i>
           <span>Playbook</span>
@@ -1418,6 +1422,20 @@
       </div>
     </section>
 
+    <!-- TAB: ACCOUNT ARCHIVES -->
+    <section id="tab-archives" class="hidden space-y-4">
+      <div class="glass-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold theme-text">Account Performance Archive</h3>
+          <p class="text-[11px] theme-sub mt-1">Complete historical records stay saved here when an MT5 account is disconnected.</p>
+        </div>
+        <button id="refreshArchivesBtn" class="px-3 py-2 rounded-lg accent-btn text-xs font-semibold">Refresh History</button>
+      </div>
+      <div id="accountArchivesContent" class="space-y-4">
+        <div class="glass-card p-5 text-xs theme-sub">Sign in to view saved account archives.</div>
+      </div>
+    </section>
+
     <!-- TAB: PLAYBOOK -->
     <section id="tab-playbook" class="hidden space-y-4">
       <div class="glass-card p-4 flex flex-wrap gap-3 items-end">
@@ -1657,6 +1675,8 @@
             <option value="REAL">REAL account</option>
           </select>
           <button type="button" id="mt5CreateConnectionBtn" class="w-full py-2 rounded-lg bg-indigo-600 text-white font-semibold">Create MT5 Connection</button>
+          <button type="button" id="mt5DisconnectArchiveBtn" class="hidden w-full py-2 rounded-lg bg-rose-600/15 border border-rose-500/40 text-rose-300 text-xs font-bold">Disconnect &amp; Archive Account</button>
+          <p id="mt5ArchiveHint" class="hidden text-[10px] text-amber-300">This saves the complete account history and monthly performance report, then clears the active trade dashboard for the next account.</p>
           <div id="mt5ConnectionStatus" class="hidden text-[10px] theme-sub break-words"></div>
           <div id="mt5TokenWrap" class="hidden space-y-1">
             <label class="text-[10px] text-amber-400">One-time token — copy it now</label>
@@ -2624,6 +2644,66 @@
       `;
     }
 
+    let archivePerformanceChart = null;
+
+    function archiveEscape(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    async function renderAccountArchives() {
+      const host = document.getElementById('accountArchivesContent');
+      if (!host) return;
+      if (!sbClient || !currentUser) {
+        host.innerHTML = '<div class="glass-card p-5 text-xs theme-sub">Sign in to view saved account archives.</div>';
+        return;
+      }
+      host.innerHTML = '<div class="glass-card p-5 text-xs theme-sub">Loading archived performance…</div>';
+      const { data, error } = await sbClient.from('trade_archives').select('*').order('archived_at', { ascending: false });
+      if (error) {
+        host.innerHTML = '<div class="glass-card p-5 text-xs text-rose-400">Archive history unavailable: ' + archiveEscape(error.message) + '<br><span class="theme-sub">Run the trade archive SQL migration in Supabase first.</span></div>';
+        return;
+      }
+      if (!data || !data.length) {
+        host.innerHTML = '<div class="glass-card p-6 text-center"><div class="text-3xl mb-2">▤</div><div class="text-sm font-bold theme-text">No archived accounts yet</div><p class="text-xs theme-sub mt-1">When you disconnect an account, its complete performance history will appear here.</p></div>';
+        return;
+      }
+
+      const allMonths = [];
+      host.innerHTML = data.map((archive, index) => {
+        const summary = archive.summary || {};
+        const months = Array.isArray(summary.months) ? summary.months : [];
+        months.forEach(m => allMonths.push({ label: (archive.account_type || 'MT5') + ' · ' + m.month, pnl: Number(m.pnl) || 0 }));
+        const monthRows = months.length ? months.map(m => {
+          const pnl = Number(m.pnl) || 0;
+          return '<tr class="border-t theme-border"><td class="py-2 pr-3 text-xs theme-text">' + archiveEscape(m.month) + '</td><td class="py-2 px-2 text-xs text-right theme-text">' + (Number(m.trades) || 0) + '</td><td class="py-2 px-2 text-xs text-right text-emerald-400">' + (Number(m.wins) || 0) + '</td><td class="py-2 px-2 text-xs text-right text-rose-400">' + (Number(m.losses) || 0) + '</td><td class="py-2 px-2 text-xs text-right theme-text">' + (Number(m.win_rate) || 0).toFixed(1) + '%</td><td class="py-2 pl-2 text-xs text-right font-bold ' + (pnl >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(pnl) + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" class="py-3 text-xs theme-sub">No monthly trade data in this archive.</td></tr>';
+        const archivedTrades = Array.isArray(archive.trades) ? archive.trades : [];
+        const tradeRows = archivedTrades.slice().reverse().map(t => '<tr class="border-t theme-border"><td class="py-2 pr-2 text-[10px] theme-sub">' + archiveEscape(t.date) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.symbol) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.side) + '</td><td class="py-2 pl-2 text-[10px] text-right font-bold ' + (Number(t.pnl) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(t.pnl) || 0) + '</td></tr>').join('');
+        return '<article class="glass-card p-4 space-y-4 anim-fade-up" style="animation-delay:' + (index * 80) + 'ms">' +
+          '<div class="flex flex-wrap justify-between gap-2"><div><div class="flex items-center gap-2"><span class="text-sm font-black theme-text">' + archiveEscape(archive.account_type) + ' ACCOUNT ARCHIVE</span><span class="text-[9px] px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400">SAVED</span></div><p class="text-[10px] theme-sub mt-1">MT5 Login: ' + archiveEscape(archive.mt5_login || 'Not recorded') + ' · Archived: ' + new Date(archive.archived_at).toLocaleString() + '</p></div><div class="text-right"><div class="text-[10px] uppercase theme-sub">Net P&amp;L</div><div class="text-xl font-black ' + ((Number(summary.total_pnl) || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(summary.total_pnl) || 0) + '</div></div></div>' +
+          '<div class="grid grid-cols-2 md:grid-cols-5 gap-2">' +
+          [['Total Trades',summary.total_trades],['Wins',summary.wins],['Losses',summary.losses],['Breakeven',summary.breakeven],['Win Rate',(Number(summary.win_rate)||0).toFixed(1)+'%']].map(([label,value]) => '<div class="theme-card border theme-border rounded-lg p-3"><div class="text-[9px] uppercase theme-sub">' + label + '</div><div class="text-base font-extrabold theme-text mt-1">' + (value ?? 0) + '</div></div>').join('') +
+          '</div><div><h4 class="text-xs font-bold theme-text mb-2">Monthly Performance</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px]"><thead><tr class="text-[9px] uppercase theme-sub text-left"><th class="pb-2">Month</th><th class="pb-2 text-right">Trades</th><th class="pb-2 text-right">Wins</th><th class="pb-2 text-right">Losses</th><th class="pb-2 text-right">Win rate</th><th class="pb-2 text-right">Net P&amp;L</th></tr></thead><tbody>' + monthRows + '</tbody></table></div></div>' +
+          '<details class="border-t theme-border pt-3"><summary class="cursor-pointer text-xs font-semibold accent-text">View saved trades (' + archivedTrades.length + ')</summary><div class="overflow-x-auto mt-2"><table class="w-full min-w-[360px]"><thead><tr class="text-[9px] uppercase theme-sub text-left"><th class="pb-2">Date</th><th class="pb-2">Symbol</th><th class="pb-2">Side</th><th class="pb-2 text-right">P&amp;L</th></tr></thead><tbody>' + (tradeRows || '<tr><td colspan="4" class="py-3 text-xs theme-sub">No trades saved.</td></tr>') + '</tbody></table></div></details></article>';
+      }).join('');
+
+      const chartCard = document.createElement('div');
+      chartCard.className = 'glass-card p-4';
+      chartCard.innerHTML = '<div class="text-xs font-bold theme-text mb-3">Archived Monthly P&amp;L</div><div class="h-64"><canvas id="archiveMonthlyChart"></canvas></div>';
+      host.prepend(chartCard);
+      const canvas = document.getElementById('archiveMonthlyChart');
+      if (canvas && window.Chart) {
+        if (archivePerformanceChart) archivePerformanceChart.destroy();
+        archivePerformanceChart = new Chart(canvas, {
+          type: 'bar',
+          data: { labels: allMonths.map(m => m.label), datasets: [{ label: 'Net P&L', data: allMonths.map(m => m.pnl), borderRadius: 5, backgroundColor: allMonths.map(m => m.pnl >= 0 ? 'rgba(16,185,129,.72)' : 'rgba(244,63,94,.72)') }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8', maxRotation: 45, minRotation: 0 }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.12)' } } } }
+        });
+      }
+    }
+
+    document.getElementById('refreshArchivesBtn')?.addEventListener('click', renderAccountArchives);
+
     function renderAll() {
       populateFilters();
       const trades = getFilteredTrades();
@@ -2680,7 +2760,7 @@
     function switchTab(tab) {
       const titles = {
         dashboard: 'Dashboard', calendar: 'Trading Calendar', dayview: 'Day View', trades: 'Trade View',
-        notebook: 'Notebook', reports: 'Reports', playbook: 'Playbook',
+        notebook: 'Notebook', reports: 'Reports', archives: 'Account Archives', playbook: 'Playbook',
         replay: 'Trade Replay', progress: 'Progress Tracker', insights: 'AI Insights', calculator: 'Risk Calculator'
       };
       document.getElementById('pageTitle').textContent = titles[tab] || 'Dashboard';
@@ -2697,6 +2777,7 @@
           : 'nav-btn w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-gray-400 hover:text-white hover:bg-white/5';
       });
       if (tab === 'replay') setTimeout(() => drawReplay(0), 60);
+      if (tab === 'archives') renderAccountArchives();
       if (window.innerWidth < 1024) document.getElementById('sidebar').classList.add('hidden');
     }
 
@@ -3349,11 +3430,15 @@
       const detail = document.getElementById('mt5AccountStatusDetail');
       const select = document.getElementById('mt5AccountType');
       const button = document.getElementById('mt5CreateConnectionBtn');
+      const disconnectBtn = document.getElementById('mt5DisconnectArchiveBtn');
+      const archiveHint = document.getElementById('mt5ArchiveHint');
       if (!title || !detail || !button) return;
       if (!sbClient || !currentUser) {
         title.textContent = 'No MT5 account linked';
         detail.textContent = 'Sign in to view your MT5 connection.';
         button.disabled = true;
+        if (disconnectBtn) disconnectBtn.classList.add('hidden');
+        if (archiveHint) archiveHint.classList.add('hidden');
         return;
       }
       title.textContent = 'Checking MT5 connection…';
@@ -3370,6 +3455,8 @@
           select.disabled = true;
           button.textContent = 'One account limit active';
           button.disabled = true;
+          if (disconnectBtn) disconnectBtn.classList.remove('hidden');
+          if (archiveHint) archiveHint.classList.remove('hidden');
         } else {
           title.textContent = 'No MT5 account linked';
           title.className = 'text-xs font-bold text-amber-400';
@@ -3377,12 +3464,16 @@
           select.disabled = false;
           button.textContent = 'Create MT5 Connection';
           button.disabled = false;
+          if (disconnectBtn) disconnectBtn.classList.add('hidden');
+          if (archiveHint) archiveHint.classList.add('hidden');
         }
       } catch (err) {
         title.textContent = 'Could not check MT5 status';
         title.className = 'text-xs font-bold text-amber-400';
         detail.textContent = err.message || 'Please refresh and try again.';
         button.disabled = false;
+        if (disconnectBtn) disconnectBtn.classList.add('hidden');
+        if (archiveHint) archiveHint.classList.add('hidden');
       }
     }
 
@@ -3410,6 +3501,40 @@
         status.textContent = 'Connection error: ' + (err.message || 'Please try again.');
       } finally {
         btn.disabled = false;
+      }
+    });
+
+    document.getElementById('mt5DisconnectArchiveBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('mt5DisconnectArchiveBtn');
+      const status = document.getElementById('mt5ConnectionStatus');
+      const confirmed = window.confirm('Disconnect this MT5 account and archive its COMPLETE trade history and monthly performance? The active Trades dashboard will be cleared for the next account. Archived records will remain available in Account Archives.');
+      if (!confirmed) return;
+      btn.disabled = true;
+      btn.textContent = 'Saving archive…';
+      status.classList.remove('hidden');
+      status.textContent = 'Syncing latest trades before archive…';
+      try {
+        if (!sbClient || !currentUser) throw new Error('Sign in to EDGEZELLA first.');
+        const syncResult = await pullFromSupabase();
+        if (syncResult === false) throw new Error('Cloud sync failed. Nothing was archived or disconnected; retry after sync is fixed.');
+        status.textContent = 'Saving account history and disconnecting MT5…';
+        const { data, error } = await sbClient.functions.invoke('mt5-sync', { body: { action: 'archive_disconnect' } });
+        if (error) throw new Error((data && data.error) || error.message || 'Archive failed.');
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Archive could not be completed.');
+        state.trades = [];
+        saveState();
+        renderAll();
+        document.getElementById('mt5TokenWrap').classList.add('hidden');
+        status.textContent = 'Account archived successfully. Active trade dashboard is now clear.';
+        await refreshMt5ConnectionStatus();
+        await renderAccountArchives();
+        switchTab('archives');
+        showToast('Account archived. New account can start from zero.');
+      } catch (err) {
+        status.textContent = 'Archive/disconnect error: ' + (err.message || 'Please retry.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Disconnect & Archive Account';
       }
     });
 
