@@ -989,8 +989,8 @@
           </div>
         </div>
       </div>
-      <!-- Top 5 KPI Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+      <!-- Top 6 KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3">
         <!-- Net P&L -->
         <div class="glass-card p-3.5 flex flex-col justify-between">
           <div class="flex items-center justify-between">
@@ -1011,6 +1011,13 @@
           <div class="relative w-16 h-16 shrink-0">
             <canvas id="winRateGauge"></canvas>
           </div>
+        </div>
+
+        <!-- Total Trades (All Time) -->
+        <div class="glass-card p-3.5 flex flex-col justify-between">
+          <div class="text-xs theme-sub font-medium flex items-center gap-1.5"><i data-lucide="list-checks" class="w-3.5 h-3.5 text-amber-400"></i> Total Trades</div>
+          <div id="kpiTotalTrades" class="text-2xl font-bold theme-text mt-2">0</div>
+          <div class="text-[11px] theme-sub mt-1">All-time account total</div>
         </div>
 
         <!-- Avg Win / Loss -->
@@ -2016,6 +2023,8 @@
 
       document.getElementById('kpiWinRate').textContent = `${m.winRate.toFixed(1)}%`;
       document.getElementById('kpiWinLossCount').textContent = `${m.wins}W / ${m.losses}L`;
+      const totalTradesEl = document.getElementById('kpiTotalTrades');
+      if (totalTradesEl) totalTradesEl.textContent = state.trades.length.toLocaleString();
 
       document.getElementById('kpiAvgRatio').textContent = m.avgRatio.toFixed(2);
       const totalAvg = m.avgWin + m.avgLoss || 1;
