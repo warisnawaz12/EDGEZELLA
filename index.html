@@ -2706,7 +2706,8 @@
         if (!groups.has(key)) groups.set(key, { account, month, trades: [] });
         groups.get(key).trades.push(row);
       });
-      const currentMonth = new Date().toISOString().slice(0, 7);
+      const archiveNow = new Date();
+      const currentMonth = archiveNow.getFullYear() + '-' + String(archiveNow.getMonth() + 1).padStart(2, '0');
       for (const group of groups.values()) {
         const stats = archiveTradeStats(group.trades.map(unpackTrade));
         const finalized = group.month < currentMonth;
@@ -3469,7 +3470,7 @@
         _pendingSyncRefs.add(localRef);
       }
       try {
-        const payload = table === 'trades' ? { ...row, account_type: row.account_type || localRef?.account_type || null, notes: packNotes(row), user_id: currentUser.id } : { ...row, user_id: currentUser.id };
+        const payload = table === 'trades' ? { ...row, account_type: row.account_type || localRef?.account_type || null, source: row.source || localRef?.source || 'manual', notes: packNotes(row), user_id: currentUser.id } : { ...row, user_id: currentUser.id };
         const { data, error } = await sbClient.from(table).insert([payload]).select().single();
         if (error) {
           showToast('Cloud save error: ' + error.message);
@@ -3573,10 +3574,12 @@
           detail.textContent = 'Only this account is allowed' + (account.mt5_login ? ' · MT5 Login: ' + account.mt5_login : '') + (account.last_seen_at ? ' · Last sync: ' + new Date(account.last_seen_at).toLocaleString() : '');
           select.value = account.account_type;
           select.disabled = true;
+          const manualAccountSelect = document.getElementById('tAccountType');
+          if (manualAccountSelect) manualAccountSelect.value = account.account_type;
           button.textContent = 'One account limit active';
           button.disabled = true;
-          if (disconnectBtn) disconnectBtn.classList.remove('hidden');
-          if (archiveHint) archiveHint.classList.remove('hidden');
+          if (disconnectBtn) disconnectBtn.classList.add('hidden');
+          if (archiveHint) archiveHint.classList.add('hidden');
         } else {
           title.textContent = 'No MT5 account linked';
           title.className = 'text-xs font-bold text-amber-400';
