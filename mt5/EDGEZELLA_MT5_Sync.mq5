@@ -8,6 +8,7 @@ input int    InpHistoryDays = 30;
 input int    InpTimerSeconds = 30;
 
 datetime g_lastScan = 0;
+int g_scanNumber = 0;
 
 string JsonEscape(const string value)
 {
@@ -142,27 +143,36 @@ void ScanHistory()
    }
 
    int sent = 0;
+   int closing = 0;
    int total = HistoryDealsTotal();
+   g_scanNumber++;
+   Print("EDGEZELLA: scan #", g_scanNumber, " started; history deals found: ", total);
    for(int i = 0; i < total; i++)
    {
       ulong ticket = HistoryDealGetTicket(i);
       if(ticket == 0) continue;
       ENUM_DEAL_ENTRY entry = (ENUM_DEAL_ENTRY)HistoryDealGetInteger(ticket, DEAL_ENTRY);
       if(entry != DEAL_ENTRY_OUT && entry != DEAL_ENTRY_OUT_BY && entry != DEAL_ENTRY_INOUT) continue;
+      closing++;
       if(SendDeal(ticket)) sent++;
    }
-   if(sent > 0) Print("EDGEZELLA: synced/updated ", sent, " closing deal(s).");
+   Print("EDGEZELLA: scan #", g_scanNumber, " finished; closing deals: ", closing, "; synced: ", sent);
    g_lastScan = TimeCurrent();
 }
 
 int OnInit()
 {
+   Print("EDGEZELLA: EA OnInit started on ", _Symbol, " / ", EnumToString(_Period), "; login ", AccountInfoInteger(ACCOUNT_LOGIN));
    if(StringFind(InpConnectionToken, "ezmt5_") != 0)
    {
       Print("EDGEZELLA: Set InpConnectionToken in EA inputs before use.");
       return INIT_PARAMETERS_INCORRECT;
    }
-   EventSetTimer(MathMax(10, InpTimerSeconds));
+   int timerSeconds = (int)MathMax(10, InpTimerSeconds);
+   if(!EventSetTimer(timerSeconds))
+      Print("EDGEZELLA: timer setup failed. Error ", GetLastError());
+   else
+      Print("EDGEZELLA: timer active every ", timerSeconds, " seconds.");
    ScanHistory();
    return INIT_SUCCEEDED;
 }
