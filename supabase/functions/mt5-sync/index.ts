@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
         .eq("user_id", userId)
         .eq("active", true)
         .maybeSingle();
-      if (error) return json({ error: "Could not read MT5 connection status" }, 500);
+      if (error) return json({ error: "Could not read MT5 connection status", details: error.message, code: error.code }, 500);
       return json({ connection: connection || null });
     }
 
