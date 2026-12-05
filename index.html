@@ -2660,7 +2660,7 @@
       `;
     }
 
-    let archivePerformanceChart = null;
+    let archivePerformanceCharts = [];
     let archiveSelectedAccount = 'DEMO';
 
     function archiveEscape(value) {
@@ -2672,8 +2672,8 @@
       const enriched = trades.map(t => {
         const note = String(t.notes || '');
         const match = note.match(/\[R:([^|\]]+)\|([^\]]+)\]/);
-        const r = match ? (parseFloat(match[1]) || 0) : (Number(t.pnl) < 0 ? -1 : (Number(t.pnl) > 0 ? 1 : 0));
-        const outcome = match ? match[2].toUpperCase() : (Number(t.pnl) < 0 ? 'SL' : (Number(t.pnl) > 0 ? 'TP' : 'BE'));
+        const r = t.rMultiple !== undefined ? (parseFloat(t.rMultiple) || 0) : (match ? (parseFloat(match[1]) || 0) : (Number(t.pnl) < 0 ? -1 : (Number(t.pnl) > 0 ? 1 : 0)));
+        const outcome = String(t.outcome || (match ? match[2] : (Number(t.pnl) < 0 ? 'SL' : (Number(t.pnl) > 0 ? 'TP' : 'BE')))).toUpperCase();
         const pnl = Number(t.pnl) || 0;
         if (outcome === 'BE' || pnl === 0) breakeven++;
         else if (outcome === 'SL' || pnl < 0) losses++;
@@ -2799,16 +2799,18 @@
         archiveSelectedAccount = button.dataset.archiveAccount;
         renderAccountArchives();
       }));
-      if (archivePerformanceChart) { archivePerformanceChart.destroy(); archivePerformanceChart = null; }
+      archivePerformanceCharts.forEach(chart => { try { chart.destroy(); } catch (e) {} });
+      archivePerformanceCharts = [];
       filtered.forEach((archive, index) => {
         const canvas = document.getElementById('archive-equity-' + index);
         const points = (archive.summary && archive.summary.equity_curve) || [];
         if (!canvas || !window.Chart || !points.length) return;
-        new Chart(canvas, {
+        const chart = new Chart(canvas, {
           type: 'line',
           data: { labels: points.map(p => p.label), datasets: [{ label: 'Account equity change', data: points.map(p => p.equity), borderColor: '#818cf8', backgroundColor: 'rgba(129,140,248,.12)', fill: true, tension: .25, pointRadius: 1 }] },
           options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.12)' } } } }
         });
+        archivePerformanceCharts.push(chart);
       });
     }
 
