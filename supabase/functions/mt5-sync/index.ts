@@ -60,25 +60,6 @@ Deno.serve(async (req) => {
       if (error) return json({ error: "Could not read MT5 connection status" }, 500);
       return json({ connection: connection || null });
     }
-  if (body.action === "create_connection") {
-    const authHeader = req.headers.get("Authorization") || "";
-    if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to EDGEZELLA first" }, 401);
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-      auth: { persistSession: false },
-    });
-    const { data: userData, error: userError } = await userClient.auth.getUser();
-    if (userError || !userData.user) return json({ error: "Invalid EDGEZELLA session" }, 401);
-
-    const accountType = String(body.account_type || "").toUpperCase();
-    const authHeader = req.headers.get("Authorization") || "";
-    if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to EDGEZELLA first" }, 401);
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-      auth: { persistSession: false },
-    });
-    const { data: userData, error: userError } = await userClient.auth.getUser();
-    if (userError || !userData.user) return json({ error: "Invalid EDGEZELLA session" }, 401);
 
     const accountType = String(body.account_type || "").toUpperCase();
     if (!["DEMO", "REAL"].includes(accountType)) return json({ error: "Choose DEMO or REAL" }, 400);
@@ -86,7 +67,7 @@ Deno.serve(async (req) => {
     const { data: existing, error: existingError } = await admin
       .from("mt5_connections")
       .select("account_type")
-      .eq("user_id", userData.user.id)
+      .eq("user_id", userId)
       .eq("active", true)
       .maybeSingle();
     if (existingError) return json({ error: "Could not check existing MT5 account" }, 500);
@@ -96,11 +77,11 @@ Deno.serve(async (req) => {
 
     const token = newToken();
     const { error } = await admin.from("mt5_connections").insert({
-      user_id: userData.user.id,
+      user_id: userId,
       token_hash: await sha256(token),
       account_type: accountType,
     });
-    if (error) return json({ error: "Could not create MT5 connection" }, 500);
+    if (error) return json({ error: "Could not create MT5 connection. An account may already be active." }, 409);
     return json({ token, account_type: accountType, message: "Copy this token now. It will not be shown again." });
   }
 
