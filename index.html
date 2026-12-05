@@ -1647,7 +1647,11 @@
         </div>
         <div class="p-3 rounded-lg theme-card border theme-border space-y-2">
           <div class="font-bold theme-text">Exness MT5 Auto Sync</div>
-          <p class="theme-sub text-[10px]">Create a private connection token for one MT5 account. Keep it secret.</p>
+          <p class="theme-sub text-[10px]">One EDGEZELLA profile can link only one MT5 account at a time. DEMO and REAL cannot be active together.</p>
+          <div id="mt5AccountStatusCard" class="p-3 rounded-lg bg-slate-900/50 border border-slate-700 space-y-1">
+            <div id="mt5AccountStatusTitle" class="text-xs font-bold text-amber-400">Checking MT5 connection…</div>
+            <div id="mt5AccountStatusDetail" class="text-[10px] text-gray-400">Loading your linked account</div>
+          </div>
           <select id="mt5AccountType" class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text">
             <option value="DEMO">DEMO account</option>
             <option value="REAL">REAL account</option>
@@ -3147,7 +3151,14 @@
           _lastSyncedUserId = user.id;
           await pullFromSupabase();
         }
+        await refreshMt5ConnectionStatus();
       } else {
+        const statusTitle = document.getElementById('mt5AccountStatusTitle');
+        const statusDetail = document.getElementById('mt5AccountStatusDetail');
+        if (statusTitle) statusTitle.textContent = 'No MT5 account linked';
+        if (statusDetail) statusDetail.textContent = 'Sign in and create a DEMO or REAL connection.';
+        const createBtn = document.getElementById('mt5CreateConnectionBtn');
+        if (createBtn) createBtn.disabled = true;
         _lastSyncedUserId = null;
         document.getElementById('authBtnLabel').textContent = 'Sign In';
         document.getElementById('authForm').classList.remove('hidden');
@@ -3333,6 +3344,48 @@
       }
     });
 
+    async function refreshMt5ConnectionStatus() {
+      const title = document.getElementById('mt5AccountStatusTitle');
+      const detail = document.getElementById('mt5AccountStatusDetail');
+      const select = document.getElementById('mt5AccountType');
+      const button = document.getElementById('mt5CreateConnectionBtn');
+      if (!title || !detail || !button) return;
+      if (!sbClient || !currentUser) {
+        title.textContent = 'No MT5 account linked';
+        detail.textContent = 'Sign in to view your MT5 connection.';
+        button.disabled = true;
+        return;
+      }
+      title.textContent = 'Checking MT5 connection…';
+      button.disabled = true;
+      try {
+        const { data, error } = await sbClient.functions.invoke('mt5-sync', { body: { action: 'get_connection' } });
+        if (error) throw error;
+        if (data && data.connection) {
+          const account = data.connection;
+          title.textContent = account.account_type + ' ACCOUNT ' + (account.last_seen_at ? 'CONNECTED' : 'LINKED — WAITING FOR MT5');
+          title.className = 'text-xs font-bold ' + (account.account_type === 'REAL' ? 'text-rose-400' : 'text-emerald-400');
+          detail.textContent = 'Only this account is allowed' + (account.mt5_login ? ' · MT5 Login: ' + account.mt5_login : '') + (account.last_seen_at ? ' · Last sync: ' + new Date(account.last_seen_at).toLocaleString() : '');
+          select.value = account.account_type;
+          select.disabled = true;
+          button.textContent = 'One account limit active';
+          button.disabled = true;
+        } else {
+          title.textContent = 'No MT5 account linked';
+          title.className = 'text-xs font-bold text-amber-400';
+          detail.textContent = 'Choose DEMO or REAL. Only one can be linked at a time.';
+          select.disabled = false;
+          button.textContent = 'Create MT5 Connection';
+          button.disabled = false;
+        }
+      } catch (err) {
+        title.textContent = 'Could not check MT5 status';
+        title.className = 'text-xs font-bold text-amber-400';
+        detail.textContent = err.message || 'Please refresh and try again.';
+        button.disabled = false;
+      }
+    }
+
     document.getElementById('mt5CreateConnectionBtn').addEventListener('click', async () => {
       const btn = document.getElementById('mt5CreateConnectionBtn');
       const status = document.getElementById('mt5ConnectionStatus');
@@ -3347,11 +3400,12 @@
         const { data, error } = await sbClient.functions.invoke('mt5-sync', {
           body: { action: 'create_connection', account_type: accountType }
         });
-        if (error) throw error;
-        if (!data || !data.token) throw new Error((data && data.error) || 'Could not create connection.');
+        if (error) throw new Error((data && data.error) || error.message || 'Could not create connection.');
+        if (!data || !data.token) throw new Error((data && data.error) || 'An MT5 account is already linked. Disconnect it before changing account type.');
         document.getElementById('mt5TokenValue').value = data.token;
         tokenWrap.classList.remove('hidden');
         status.textContent = accountType + ' connection created. Copy the token now; it cannot be displayed again.';
+        await refreshMt5ConnectionStatus();
       } catch (err) {
         status.textContent = 'Connection error: ' + (err.message || 'Please try again.');
       } finally {
