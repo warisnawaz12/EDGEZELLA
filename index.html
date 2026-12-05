@@ -3290,7 +3290,7 @@
           sbClient.from('notes').select('*').order('date', { ascending: true }),
           sbClient.from('playbook').select('*')
         ]);
-        if (tRes.error) { showToast('Sync error: ' + tRes.error.message); return; }
+        if (tRes.error) { showToast('Sync error: ' + tRes.error.message); return false; }
 
         const cloudTrades = (tRes.data || []).map(unpackTrade);
         const cloudSigCounts = new Map();
@@ -3336,8 +3336,10 @@
         saveState();
         renderAll();
         showToast(pushedCount > 0 ? `Uploaded ${pushedCount} & synced ${state.trades.length} trades!` : `Synced ${state.trades.length} cloud trades!`);
+        return true;
       } catch (e) {
         showToast('Cloud sync failed');
+        return false;
       } finally {
         _syncing = false;
       }
