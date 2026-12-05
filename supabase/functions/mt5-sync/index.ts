@@ -83,7 +83,11 @@ Deno.serve(async (req) => {
     const entry = Number(t.entry);
     const exit = Number(t.exit);
     const login = String(t.mt5_login || "").trim();
+    const reportedAccountType = String(t.account_type || "").toUpperCase();
 
+    if (reportedAccountType !== connection.account_type) {
+      return json({ error: "MT5 account type does not match the selected EDGEZELLA connection" }, 403);
+    }
     if (!externalId || !symbol || !["LONG", "SHORT"].includes(side) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(pnl) ||
         !Number.isFinite(entry) || !Number.isFinite(exit)) {
