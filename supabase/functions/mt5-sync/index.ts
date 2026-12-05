@@ -85,6 +85,104 @@ Deno.serve(async (req) => {
     return json({ token, account_type: accountType, message: "Copy this token now. It will not be shown again." });
   }
 
+  if (body.action === "archive_disconnect") {
+    const authHeader = req.headers.get("Authorization") || "";
+    if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to EDGEZELLA first" }, 401);
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false },
+    });
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    if (userError || !userData.user) return json({ error: "Invalid EDGEZELLA session" }, 401);
+    const userId = userData.user.id;
+
+    const { data: connection, error: connectionError } = await admin
+      .from("mt5_connections")
+      .select("id,account_type,mt5_login,active")
+      .eq("user_id", userId)
+      .eq("active", true)
+      .maybeSingle();
+
+    if (connectionError) return json({ error: "Could not find active MT5 connection", details: connectionError.message }, 500);
+    if (!connection) return json({ error: "No active MT5 account to disconnect" }, 404);
+
+    const { data: trades, error: tradesError } = await admin
+      .from("trades")
+      .select("*")
+      .eq("user_id", userId)
+      .order("date", { ascending: true });
+
+    if (tradesError) return json({ error: "Could not load trades for archive", details: tradesError.message }, 500);
+
+    const archivedTrades = trades || [];
+    const wins = archivedTrades.filter((t) => Number(t.pnl) > 0).length;
+    const losses = archivedTrades.filter((t) => Number(t.pnl) < 0).length;
+    const breakeven = archivedTrades.filter((t) => Number(t.pnl) === 0).length;
+    const totalPnl = archivedTrades.reduce((sum, t) => sum + (Number(t.pnl) || 0), 0);
+    const decided = wins + losses;
+    const monthlyMap = new Map<string, { trades: number; wins: number; losses: number; breakeven: number; pnl: number }>();
+
+    for (const trade of archivedTrades) {
+      const month = String(trade.date || "").slice(0, 7) || "Unknown";
+      const item = monthlyMap.get(month) || { trades: 0, wins: 0, losses: 0, breakeven: 0, pnl: 0 };
+      item.trades += 1;
+      item.pnl += Number(trade.pnl) || 0;
+      if (Number(trade.pnl) > 0) item.wins += 1;
+      else if (Number(trade.pnl) < 0) item.losses += 1;
+      else item.breakeven += 1;
+      monthlyMap.set(month, item);
+    }
+
+    const summary = {
+      total_trades: archivedTrades.length,
+      wins,
+      losses,
+      breakeven,
+      win_rate: decided ? Number(((wins / decided) * 100).toFixed(2)) : 0,
+      total_pnl: Number(totalPnl.toFixed(2)),
+      months: Array.from(monthlyMap.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([month, stats]) => ({
+        month,
+        ...stats,
+        win_rate: stats.wins + stats.losses ? Number(((stats.wins / (stats.wins + stats.losses)) * 100).toFixed(2)) : 0,
+      })),
+    };
+
+    // Reuse an existing archive on retry, so a partial disconnect can safely be completed.
+    const { data: existingArchive, error: archiveLookupError } = await admin
+      .from("trade_archives")
+      .select("id")
+      .eq("connection_id", connection.id)
+      .maybeSingle();
+
+    if (archiveLookupError) return json({ error: "Could not check existing archive", details: archiveLookupError.message }, 500);
+
+    if (!existingArchive) {
+      const { error: archiveInsertError } = await admin.from("trade_archives").insert({
+        user_id: userId,
+        connection_id: connection.id,
+        account_type: connection.account_type,
+        mt5_login: connection.mt5_login,
+        trade_count: archivedTrades.length,
+        summary,
+        trades: archivedTrades,
+      });
+      if (archiveInsertError) return json({ error: "Could not save account archive", details: archiveInsertError.message, code: archiveInsertError.code }, 500);
+    }
+
+    const { error: deleteError } = await admin.from("trades").delete().eq("user_id", userId);
+    if (deleteError) return json({ error: "Archive saved, but active trade list could not be cleared. Retry disconnect to finish safely.", details: deleteError.message }, 500);
+
+    const { error: deactivateError } = await admin
+      .from("mt5_connections")
+      .update({ active: false })
+      .eq("id", connection.id);
+
+    if (deactivateError) return json({ error: "Trades archived, but MT5 token could not be disabled. Retry disconnect.", details: deactivateError.message }, 500);
+
+    return json({ ok: true, archived: true, account_type: connection.account_type, mt5_login: connection.mt5_login, summary });
+  }
+
   if (body.action === "ingest_trade") {
     const token = String(body.token || "");
     if (!token.startsWith("ezmt5_")) return json({ error: "Invalid connection token" }, 401);
