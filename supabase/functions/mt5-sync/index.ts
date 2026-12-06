@@ -39,6 +39,65 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
+  if (body.action === "reset_account_trades") {
+    const authHeader = req.headers.get("Authorization") || "";
+    if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to EDGEZELLA first" }, 401);
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false },
+    });
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    if (userError || !userData.user) return json({ error: "Invalid EDGEZELLA session" }, 401);
+
+    const accountType = String(body.account_type || "").toUpperCase();
+    if (!["DEMO", "REAL"].includes(accountType)) return json({ error: "Choose DEMO or REAL" }, 400);
+    if (body.confirm_text !== "RESET " + accountType) return json({ error: "Reset confirmation did not match" }, 400);
+
+    const userId = userData.user.id;
+    const resetAt = new Date().toISOString();
+    const { data: connection, error: connectionError } = await admin
+      .from("mt5_connections")
+      .select("id,account_type,mt5_login")
+      .eq("user_id", userId)
+      .eq("account_type", accountType)
+      .eq("active", true)
+      .maybeSingle();
+    if (connectionError) return json({ error: "Could not verify the selected MT5 account", details: connectionError.message }, 500);
+
+    const { data: deletedTrades, error: tradeDeleteError } = await admin
+      .from("trades")
+      .delete()
+      .eq("user_id", userId)
+      .eq("account_type", accountType)
+      .select("id");
+    if (tradeDeleteError) return json({ error: "Could not delete selected account trades", details: tradeDeleteError.message }, 500);
+
+    const { error: archiveDeleteError } = await admin
+      .from("trade_monthly_archives")
+      .delete()
+      .eq("user_id", userId)
+      .eq("account_type", accountType);
+    if (archiveDeleteError) return json({ error: "Trades were deleted but monthly archive cleanup failed", details: archiveDeleteError.message }, 500);
+
+    if (connection) {
+      const { error: cutoffError } = await admin
+        .from("mt5_connections")
+        .update({ sync_start_at: resetAt })
+        .eq("id", connection.id)
+        .eq("user_id", userId);
+      if (cutoffError) return json({ error: "Trades were deleted but MT5 history cutoff could not be saved", details: cutoffError.message }, 500);
+    }
+
+    return json({
+      ok: true,
+      account_type: accountType,
+      deleted_trades: (deletedTrades || []).length,
+      reset_at: resetAt,
+      mt5_cutoff_set: !!connection,
+      message: accountType + " journal reset complete",
+    });
+  }
+
   if (body.action === "get_connection" || body.action === "create_connection") {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to EDGEZELLA first" }, 401);
@@ -99,7 +158,7 @@ Deno.serve(async (req) => {
     if (!token.startsWith("ezmt5_")) return json({ error: "Invalid connection token" }, 401);
     const { data: connection, error: connectionError } = await admin
       .from("mt5_connections")
-      .select("id,user_id,account_type,mt5_login,active")
+      .select("id,user_id,account_type,mt5_login,active,sync_start_at")
       .eq("token_hash", await sha256(token))
       .eq("active", true)
       .maybeSingle();
@@ -127,6 +186,16 @@ Deno.serve(async (req) => {
     }
     if (login && connection.mt5_login && login !== connection.mt5_login) {
       return json({ error: "MT5 account login does not match this connection" }, 403);
+    }
+
+    // A reset establishes a strict server-side cutoff so the EA cannot
+    // repopulate the journal with older deals from its rolling history scan.
+    if (connection.sync_start_at) {
+      const eventTime = closeTime ? new Date(closeTime).getTime() : new Date(date + "T00:00:00Z").getTime();
+      const cutoffTime = new Date(connection.sync_start_at).getTime();
+      if (Number.isFinite(eventTime) && eventTime < cutoffTime) {
+        return json({ ok: true, skipped: true, reason: "before_reset_cutoff", external_id: externalId });
+      }
     }
 
     const row = {
