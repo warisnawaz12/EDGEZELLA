@@ -3260,6 +3260,7 @@
       const origText = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Resetting…';
+      let resetResult = null;
       try {
         if (sbClient && currentUser) {
           const { data, error } = await sbClient.functions.invoke('mt5-sync', {
@@ -3267,6 +3268,7 @@
           });
           if (error) throw new Error((data && data.error) || error.message || 'Account reset failed.');
           if (!data || !data.ok) throw new Error((data && data.error) || 'Account reset was not confirmed by the server.');
+          resetResult = data;
         } else {
           // Offline/local mode: only remove explicitly tagged trades for this account.
         }
@@ -3276,7 +3278,7 @@
         closeResetModal();
         if (sbClient && currentUser) {
           await renderAccountArchives();
-          showToast(accountType + ' reset complete. ' + (data.deleted_trades || 0) + ' cloud trade(s) deleted.');
+          showToast(accountType + ' reset complete. ' + (resetResult?.deleted_trades || 0) + ' cloud trade(s) deleted.');
         } else {
           showToast(accountType + ' local trades cleared. Unassigned trades were kept.');
         }
