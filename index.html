@@ -2032,7 +2032,7 @@
       else if (preset === 'LAST_MONTH') {
         const first = new Date(year, today.getMonth() - 1, 1);
         start = localDateKey(first); end = localDateKey(new Date(year, today.getMonth(), 0)); label = 'Last Month';
-      } else if (preset === 'YEAR') { start = `${year}-01-01`; end = todayKey; label = `Year to Date ${year}`; }
+      } else if (preset === 'YEAR') { start = `${year}-01-01`; end = `${year}-12-31`; label = `Full Year ${year}`; }
       else if (preset === 'LAST_YEAR') { start = `${year - 1}-01-01`; end = `${year - 1}-12-31`; label = String(year - 1); }
       setDateRange(start, end, label, preset);
       renderAll();
