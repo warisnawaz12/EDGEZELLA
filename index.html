@@ -3482,13 +3482,14 @@
       if (!sbClient || !currentUser || _syncing) return;
       _syncing = true;
       try {
-        // 1. Pull latest cloud state first to deduplicate before pushing
+        // Keep a snapshot of local trades: never discard them when cloud upload fails.
+        const localSnapshot = [...state.trades];
         const [tRes, nRes, pRes] = await Promise.all([
           sbClient.from('trades').select('*').order('date', { ascending: true }),
           sbClient.from('notes').select('*').order('date', { ascending: true }),
           sbClient.from('playbook').select('*')
         ]);
-        if (tRes.error) { showToast('Sync error: ' + tRes.error.message); return false; }
+        if (tRes.error) { showToast('Cloud trade load error: ' + tRes.error.message); return false; }
 
         const cloudTrades = (tRes.data || []).map(unpackTrade);
         const cloudSigCounts = new Map();
@@ -3497,16 +3498,22 @@
           cloudSigCounts.set(sig, (cloudSigCounts.get(sig) || 0) + 1);
         }
 
-        // 2. Push only truly unsynced local trades not already in cloud or in-flight
-        const localUnsynced = state.trades.filter(t => !UUID_RE.test(String(t.id)) && !_pendingSyncRefs.has(t));
         let pushedCount = 0;
-        for (const tr of localUnsynced) {
+        const keepLocal = [];
+        for (const tr of localSnapshot) {
           const sig = tradeSignature(tr);
           const existingCount = cloudSigCounts.get(sig) || 0;
           if (existingCount > 0) {
             cloudSigCounts.set(sig, existingCount - 1);
             continue;
           }
+
+          // An in-flight save must remain visible locally until its result is known.
+          if (_pendingSyncRefs.has(tr) || UUID_RE.test(String(tr.id))) {
+            keepLocal.push(tr);
+            continue;
+          }
+
           _pendingSyncRefs.add(tr);
           try {
             const { data: ins, error: insErr } = await sbClient.from('trades').insert([{
@@ -3517,28 +3524,39 @@
               strategy: tr.strategy || 'Discretionary', notes: packNotes(tr)
             }]).select().single();
             if (insErr) {
-              showToast('Upload error: ' + insErr.message);
+              keepLocal.push(tr);
+              showToast('Cloud trade save error: ' + insErr.message);
             } else if (ins) {
               tr.id = ins.id;
               cloudTrades.push(unpackTrade(ins));
               pushedCount++;
+            } else {
+              keepLocal.push(tr);
             }
+          } catch (uploadErr) {
+            keepLocal.push(tr);
+            showToast('Cloud trade save error: ' + (uploadErr?.message || String(uploadErr)));
           } finally {
             _pendingSyncRefs.delete(tr);
           }
         }
 
-        cloudTrades.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-        state.trades = cloudTrades;
-        if (nRes.data) state.notes = nRes.data;
-        if (pRes.data) state.playbook = pRes.data;
+        // Merge rather than replace: local-only trades survive any cloud issue.
+        const merged = [...cloudTrades, ...keepLocal];
+        merged.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        state.trades = merged;
+        if (!nRes.error && nRes.data) state.notes = nRes.data;
+        if (!pRes.error && pRes.data) state.playbook = pRes.data;
         saveState();
-        await saveMonthlyAccountArchives();
+        try { await saveMonthlyAccountArchives(); }
+        catch (archiveErr) { console.warn('Monthly archive sync failed:', archiveErr); }
         renderAll();
-        showToast(pushedCount > 0 ? `Uploaded ${pushedCount} & synced ${state.trades.length} trades!` : `Synced ${state.trades.length} cloud trades!`);
+        showToast(keepLocal.length
+          ? `Cloud sync partial: ${keepLocal.length} trade(s) kept safely on this device.`
+          : (pushedCount > 0 ? `Uploaded ${pushedCount} & synced ${state.trades.length} trades!` : `Synced ${state.trades.length} cloud trades!`));
         return true;
       } catch (e) {
-        showToast('Cloud sync failed');
+        showToast('Cloud sync failed: ' + (e?.message || String(e)));
         return false;
       } finally {
         _syncing = false;
@@ -3562,7 +3580,9 @@
           localRef.id = data.id;
           saveState();
         }
-      } catch (e) {} finally {
+      } catch (e) {
+        showToast('Cloud save failed: ' + (e?.message || String(e)));
+      } finally {
         if (localRef) _pendingSyncRefs.delete(localRef);
       }
     }
