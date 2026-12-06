@@ -451,7 +451,21 @@
     .edge-refresh-progress::after { content: ''; display: block; width: 38%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, transparent, var(--refresh-accent), rgba(var(--refresh-accent-rgb), .45), transparent); animation: edgeRefreshSweep 1.15s ease-in-out infinite; }
     @keyframes edgeRefreshSweep { from { transform: translateX(-120%); } to { transform: translateX(360%); } }
     @media (prefers-reduced-motion: reduce) { .edge-refresh-icon, .edge-refresh-orbit svg, .edge-refresh-progress::after, .edge-refresh-panel { animation-duration: 2.5s !important; } }
-  </style>
+  
+    .date-range-trigger { min-height: 34px; white-space: nowrap; transition: border-color .18s ease, box-shadow .18s ease, background .18s ease; }
+    .date-range-trigger:hover, .date-range-trigger[aria-expanded="true"] { border-color: rgba(var(--accent-rgb), .72); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .10); }
+    .date-range-panel { position:absolute; z-index:1200; top:calc(100% + 9px); left:0; width:min(318px, calc(100vw - 32px)); padding:15px; border:1px solid rgba(var(--accent-rgb), .30); border-radius:15px; background:var(--panel, #111827); background:linear-gradient(145deg, var(--card, #151b2b), var(--panel, #0d1423)); box-shadow:0 18px 55px rgba(0,0,0,.38), 0 0 24px rgba(var(--accent-rgb), .09); backdrop-filter:blur(18px); }
+    .date-range-panel.hidden { display:none; }
+    .date-range-close { display:grid; place-items:center; width:27px; height:27px; border-radius:8px; color:var(--text-secondary, #94a3b8); background:rgba(148,163,184,.08); }
+    .date-range-preset { padding:9px 10px; border:1px solid var(--border, rgba(148,163,184,.16)); border-radius:9px; text-align:left; font-size:11px; font-weight:600; color:var(--text, #e5e7eb); background:rgba(148,163,184,.045); transition:all .16s ease; }
+    .date-range-preset:hover, .date-range-preset.is-active { color:var(--accent); border-color:rgba(var(--accent-rgb), .55); background:rgba(var(--accent-rgb), .12); }
+    .date-range-divider { height:1px; background:var(--border, rgba(148,163,184,.16)); margin:11px 0; }
+    .date-range-input { display:block; width:100%; min-width:0; padding:8px 7px; border:1px solid var(--border, rgba(148,163,184,.2)); border-radius:8px; color:var(--text, #e5e7eb); background:rgba(148,163,184,.06); color-scheme:dark; font-size:11px; }
+    html.light .date-range-input { color-scheme:light; }
+    .date-range-apply { padding:9px 12px; border-radius:9px; color:#fff; font-size:11px; font-weight:700; background:var(--accent, #6366f1); box-shadow:0 5px 16px rgba(var(--accent-rgb), .22); transition:filter .16s ease, transform .16s ease; }
+    .date-range-apply:hover { filter:brightness(1.1); transform:translateY(-1px); }
+    @media (max-width:640px) { .date-range-panel { left:50%; transform:translateX(-50%); } }
+</style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <script type="application/ld+json">
@@ -970,11 +984,45 @@
             <button id="modeDollarBtn" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-indigo-600 text-white">$</button>
             <button id="modePercentBtn" class="px-2.5 py-1 rounded-md text-xs font-semibold theme-sub">%</button>
           </div>
-          <select id="rangeFilter" class="theme-panel border theme-border text-xs theme-text rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500">
-            <option value="ALL">All Time</option>
-            <option value="MONTH">This Month</option>
-            <option value="WEEK">Last 7 Days</option>
-          </select>
+          <div class="relative" id="dateRangePicker">
+            <button id="dateRangeToggle" type="button" aria-expanded="false" aria-controls="dateRangePanel" class="date-range-trigger theme-panel border theme-border text-xs theme-text rounded-lg px-3 py-1.5 flex items-center gap-2 hover:border-indigo-500 focus:outline-none">
+              <i data-lucide="calendar-days" class="w-3.5 h-3.5" style="color:var(--accent)"></i>
+              <span id="dateRangeLabel">All Time</span>
+              <i data-lucide="chevron-down" class="w-3 h-3 theme-sub"></i>
+            </button>
+            <div id="dateRangePanel" class="date-range-panel hidden">
+              <div class="flex items-start justify-between gap-3 mb-3">
+                <div>
+                  <div class="text-xs font-bold theme-text">Performance period</div>
+                  <div class="text-[10px] theme-sub mt-0.5">Choose a preset or your own dates</div>
+                </div>
+                <button id="dateRangeClose" type="button" class="date-range-close" aria-label="Close date range"><i data-lucide="x" class="w-4 h-4"></i></button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 mb-3">
+                <button type="button" class="date-range-preset" data-range-preset="TODAY">Today</button>
+                <button type="button" class="date-range-preset" data-range-preset="YESTERDAY">Yesterday</button>
+                <button type="button" class="date-range-preset" data-range-preset="WEEK">Last 7 days</button>
+                <button type="button" class="date-range-preset" data-range-preset="30D">Last 30 days</button>
+                <button type="button" class="date-range-preset" data-range-preset="MONTH">This month</button>
+                <button type="button" class="date-range-preset" data-range-preset="LAST_MONTH">Last month</button>
+                <button type="button" class="date-range-preset" data-range-preset="YEAR">This year</button>
+                <button type="button" class="date-range-preset" data-range-preset="LAST_YEAR">Last year</button>
+                <button type="button" class="date-range-preset col-span-2" data-range-preset="ALL">All time</button>
+              </div>
+              <div class="date-range-divider"></div>
+              <div class="text-[10px] font-semibold uppercase tracking-wider theme-sub mb-2">Custom date range</div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[10px] theme-sub">From
+                  <input id="dateRangeStart" type="date" class="date-range-input mt-1" />
+                </label>
+                <label class="text-[10px] theme-sub">To
+                  <input id="dateRangeEnd" type="date" class="date-range-input mt-1" />
+                </label>
+              </div>
+              <button id="dateRangeApply" type="button" class="date-range-apply w-full mt-3">Apply date range</button>
+              <div class="text-[10px] theme-sub text-center mt-2">Dashboard P&amp;L updates to the selected period</div>
+            </div>
+          </div>
           <select id="symbolFilter" class="theme-panel border theme-border text-xs theme-text rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500">
             <option value="ALL">All Symbols</option>
           </select>
@@ -1821,6 +1869,9 @@
       theme: 'dark',
       displayMode: '$',
       rangeFilter: 'ALL',
+      rangeStart: '',
+      rangeEnd: '',
+      rangeLabel: 'All Time',
       calYear: new Date().getFullYear(),
       calMonth: new Date().getMonth(),
       symbolFilter: 'ALL',
@@ -1937,18 +1988,72 @@
       return sign + '$' + abs.toFixed(0);
     }
 
+    function localDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function shiftDateKey(dateKey, days) {
+      const parts = dateKey.split('-').map(Number);
+      const date = new Date(parts[0], parts[1] - 1, parts[2]);
+      date.setDate(date.getDate() + days);
+      return localDateKey(date);
+    }
+
+    function setDateRange(start, end, label, mode = 'CUSTOM') {
+      state.rangeFilter = mode;
+      state.rangeStart = start || '';
+      state.rangeEnd = end || '';
+      state.rangeLabel = label;
+      const labelEl = document.getElementById('dateRangeLabel');
+      if (labelEl) labelEl.textContent = label;
+      document.querySelectorAll('.date-range-preset').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.rangePreset === mode);
+      });
+      const startInput = document.getElementById('dateRangeStart');
+      const endInput = document.getElementById('dateRangeEnd');
+      if (startInput) startInput.value = start || '';
+      if (endInput) endInput.value = end || '';
+    }
+
+    function applyDateRangePreset(preset) {
+      const today = new Date();
+      const todayKey = localDateKey(today);
+      const year = today.getFullYear();
+      const monthStart = localDateKey(new Date(year, today.getMonth(), 1));
+      let start = '', end = '', label = 'All Time';
+      if (preset === 'TODAY') { start = end = todayKey; label = 'Today'; }
+      else if (preset === 'YESTERDAY') { start = end = shiftDateKey(todayKey, -1); label = 'Yesterday'; }
+      else if (preset === 'WEEK') { start = shiftDateKey(todayKey, -6); end = todayKey; label = 'Last 7 Days'; }
+      else if (preset === '30D') { start = shiftDateKey(todayKey, -29); end = todayKey; label = 'Last 30 Days'; }
+      else if (preset === 'MONTH') { start = monthStart; end = todayKey; label = 'This Month'; }
+      else if (preset === 'LAST_MONTH') {
+        const first = new Date(year, today.getMonth() - 1, 1);
+        start = localDateKey(first); end = localDateKey(new Date(year, today.getMonth(), 0)); label = 'Last Month';
+      } else if (preset === 'YEAR') { start = `${year}-01-01`; end = todayKey; label = `Year to Date ${year}`; }
+      else if (preset === 'LAST_YEAR') { start = `${year - 1}-01-01`; end = `${year - 1}-12-31`; label = String(year - 1); }
+      setDateRange(start, end, label, preset);
+      renderAll();
+      closeDateRangePanel();
+    }
+
+    function closeDateRangePanel() {
+      const panel = document.getElementById('dateRangePanel');
+      const toggle = document.getElementById('dateRangeToggle');
+      if (panel) panel.classList.add('hidden');
+      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    }
+
     function getFilteredTrades() {
       let list = state.trades
         .filter(t => state.symbolFilter === 'ALL' || t.symbol === state.symbolFilter)
         .filter(t => state.strategyFilter === 'ALL' || t.strategy === state.strategyFilter)
-        .sort((a, b) => a.date.localeCompare(b.date));
+        .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
-      if (state.rangeFilter === 'MONTH') {
-        const ym = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}`;
-        list = list.filter(t => t.date.startsWith(ym));
-      } else if (state.rangeFilter === 'WEEK') {
-        list = list.slice(-7);
-      }
+      if (state.rangeStart) list = list.filter(t => String(t.date || '') >= state.rangeStart);
+      if (state.rangeEnd) list = list.filter(t => String(t.date || '') <= state.rangeEnd);
       return list;
     }
 
@@ -3070,7 +3175,31 @@
       renderCalendar(computeMetrics(getFilteredTrades()));
     });
 
-    document.getElementById('rangeFilter').addEventListener('change', (e) => { state.rangeFilter = e.target.value; renderAll(); });
+    document.getElementById('dateRangeToggle').addEventListener('click', () => {
+      const panel = document.getElementById('dateRangePanel');
+      const open = panel.classList.toggle('hidden') === false;
+      document.getElementById('dateRangeToggle').setAttribute('aria-expanded', String(open));
+    });
+    document.getElementById('dateRangeClose').addEventListener('click', closeDateRangePanel);
+    document.querySelectorAll('.date-range-preset').forEach(btn => {
+      btn.addEventListener('click', () => applyDateRangePreset(btn.dataset.rangePreset));
+    });
+    document.getElementById('dateRangeApply').addEventListener('click', () => {
+      const start = document.getElementById('dateRangeStart').value;
+      const end = document.getElementById('dateRangeEnd').value;
+      if (!start || !end) { showToast('Select both start and end dates'); return; }
+      if (start > end) { showToast('Start date must be before end date'); return; }
+      setDateRange(start, end, `${start} – ${end}`, 'CUSTOM');
+      renderAll();
+      closeDateRangePanel();
+    });
+    document.addEventListener('click', (event) => {
+      const picker = document.getElementById('dateRangePicker');
+      if (picker && !picker.contains(event.target)) closeDateRangePanel();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeDateRangePanel();
+    });
     document.getElementById('symbolFilter').addEventListener('change', (e) => { state.symbolFilter = e.target.value; renderAll(); });
     document.getElementById('strategyFilter').addEventListener('change', (e) => { state.strategyFilter = e.target.value; renderAll(); });
     document.getElementById('tradeSearchInput').addEventListener('input', () => renderAllTrades(getFilteredTrades()));
