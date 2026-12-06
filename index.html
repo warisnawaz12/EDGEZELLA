@@ -1906,20 +1906,21 @@
 
     };
     function getPairLogo(sym) {
-      const u = String(sym || '').toUpperCase();
+      const u = String(sym || '').toUpperCase().trim().replace(/\\s|\\//g, '');
       let src = '';
-      // Match exact symbols first so index and stock logos are not mistaken for currencies.
-      const fxPair = u.match(/^(EUR|GBP|USD|AUD|NZD|CAD|CHF|JPY)(USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)/);
-      if (u.includes('XAU') || u.includes('GOLD')) src = PAIR_LOGOS.XAU;
+
+      // Specific instruments first: metals, crypto, indices and stocks.
+      if (/^(XAU|GOLD)/.test(u)) src = PAIR_LOGOS.XAU;
+      else if (/^(XAG|SILVER)/.test(u)) src = PAIR_LOGOS.XAG;
+      else if (/^(XPT|PLATINUM)/.test(u)) src = PAIR_LOGOS.XPT;
+      else if (/^(XPD|PALLADIUM)/.test(u)) src = PAIR_LOGOS.XPD;
       else if (u.includes('BTC')) src = PAIR_LOGOS.BTC;
-      else if (u.includes('XAG') || u.includes('SILVER')) src = PAIR_LOGOS.XAG;
-      else if (u.includes('XPT') || u.includes('PLATINUM')) src = PAIR_LOGOS.XPT;
-      else if (u.includes('XPD') || u.includes('PALLADIUM')) src = PAIR_LOGOS.XPD;
-      else if (u.includes('US30') || u.includes('DJI') || u.includes('DOW')) src = PAIR_LOGOS.US30;
-      else if (u.includes('US500') || u.includes('SPX') || u.includes('SP500')) src = PAIR_LOGOS.US500;
-      else if (u.includes('GER40') || u.includes('DE40') || u.includes('DAX')) src = PAIR_LOGOS.GER40;
-      else if (u.includes('UK100') || u.includes('FTSE')) src = PAIR_LOGOS.UK100;
-      else if (u.includes('JP225') || u.includes('JPN225') || u.includes('NIKKEI')) src = PAIR_LOGOS.JP225;
+      else if (u.includes('ETH')) src = PAIR_LOGOS.ETH || '';
+      else if (/^(US30|DJI|DOW)/.test(u)) src = PAIR_LOGOS.US30;
+      else if (/^(US500|SPX|SP500)/.test(u)) src = PAIR_LOGOS.US500;
+      else if (/^(GER40|DE40|DAX)/.test(u)) src = PAIR_LOGOS.GER40;
+      else if (/^(UK100|FTSE)/.test(u)) src = PAIR_LOGOS.UK100;
+      else if (/^(JP225|JPN225|NIKKEI)/.test(u)) src = PAIR_LOGOS.JP225;
       else if (u.includes('NVDA') || u.includes('NVIDIA')) src = PAIR_LOGOS.NVDA;
       else if (u.includes('AAPL') || u.includes('APPLE')) src = PAIR_LOGOS.AAPL;
       else if (u.includes('TSLA') || u.includes('TESLA')) src = PAIR_LOGOS.TSLA;
@@ -1929,16 +1930,24 @@
       else if (u.includes('META')) src = PAIR_LOGOS.META;
       else if (u.includes('NFLX') || u.includes('NETFLIX')) src = PAIR_LOGOS.NFLX;
       else if (u.includes('OIL') || u.includes('WTI')) src = PAIR_LOGOS.OIL;
-      else if (u.includes('NQ') || u.includes('NAS') || u.includes('USTEC') || u.includes('US100')) src = PAIR_LOGOS.NAS;
-      else if (fxPair) src = PAIR_LOGOS[fxPair[1]];
-      else if (u.includes('EUR')) src = PAIR_LOGOS.EUR;
-      else if (u.includes('GBP')) src = PAIR_LOGOS.GBP;
-      else if (u.includes('JPY')) src = PAIR_LOGOS.JPY;
-      else if (u.includes('CHF')) src = PAIR_LOGOS.CHF;
-      else if (u.includes('CAD')) src = PAIR_LOGOS.CAD;
-      else if (u.includes('AUD')) src = PAIR_LOGOS.AUD;
-      else if (u.includes('NZD')) src = PAIR_LOGOS.NZD;
-      else if (u.includes('USD')) src = PAIR_LOGOS.USD;
+      else if (/^(NQ|NAS|USTEC|US100)/.test(u)) src = PAIR_LOGOS.NAS;
+      else {
+        // Forex pairs: choose the BASE currency logo for all major and cross pairs.
+        // Supports plain symbols and common broker suffixes such as AUDCADm / EURUSD.pro.
+        const fx = u.match(/^([A-Z]{3})([A-Z]{3})(?:[._-][A-Z0-9]+|[A-Z0-9]*)?$/);
+        const currencies = new Set(['USD','EUR','GBP','JPY','CHF','CAD','AUD','NZD']);
+        if (fx && currencies.has(fx[1]) && currencies.has(fx[2]) && PAIR_LOGOS[fx[1]]) {
+          src = PAIR_LOGOS[fx[1]];
+        } else if (u.startsWith('EUR')) src = PAIR_LOGOS.EUR;
+        else if (u.startsWith('GBP')) src = PAIR_LOGOS.GBP;
+        else if (u.startsWith('JPY')) src = PAIR_LOGOS.JPY;
+        else if (u.startsWith('CHF')) src = PAIR_LOGOS.CHF;
+        else if (u.startsWith('CAD')) src = PAIR_LOGOS.CAD;
+        else if (u.startsWith('AUD')) src = PAIR_LOGOS.AUD;
+        else if (u.startsWith('NZD')) src = PAIR_LOGOS.NZD;
+        else if (u.startsWith('USD')) src = PAIR_LOGOS.USD;
+      }
+
       if (!src) return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-400 text-[9px] font-bold shrink-0">${u.slice(0, 2)}</span>`;
       return `<img src="${src}" alt="${u}" class="pair-logo w-5 h-5 rounded-full object-cover shrink-0 shadow-sm" />`;
     }
