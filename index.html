@@ -1909,6 +1909,7 @@
       const u = String(sym || '').toUpperCase();
       let src = '';
       // Match exact symbols first so index and stock logos are not mistaken for currencies.
+      const fxPair = u.match(/^(EUR|GBP|USD|AUD|NZD|CAD|CHF|JPY)(USD|EUR|GBP|AUD|NZD|CAD|CHF|JPY)/);
       if (u.includes('XAU') || u.includes('GOLD')) src = PAIR_LOGOS.XAU;
       else if (u.includes('BTC')) src = PAIR_LOGOS.BTC;
       else if (u.includes('XAG') || u.includes('SILVER')) src = PAIR_LOGOS.XAG;
@@ -1929,6 +1930,7 @@
       else if (u.includes('NFLX') || u.includes('NETFLIX')) src = PAIR_LOGOS.NFLX;
       else if (u.includes('OIL') || u.includes('WTI')) src = PAIR_LOGOS.OIL;
       else if (u.includes('NQ') || u.includes('NAS') || u.includes('USTEC') || u.includes('US100')) src = PAIR_LOGOS.NAS;
+      else if (fxPair) src = PAIR_LOGOS[fxPair[1]];
       else if (u.includes('EUR')) src = PAIR_LOGOS.EUR;
       else if (u.includes('GBP')) src = PAIR_LOGOS.GBP;
       else if (u.includes('JPY')) src = PAIR_LOGOS.JPY;
