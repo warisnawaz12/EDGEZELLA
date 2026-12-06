@@ -1731,27 +1731,31 @@
     </div>
   </div>
 
-  <!-- Reset Confirmation Modal -->
+  <!-- Account-scoped Reset Confirmation Modal -->
   <div id="resetConfirmModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="modal-pop theme-panel border border-rose-500/40 rounded-xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold theme-text flex items-center gap-2">
-          <span class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center">
-            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-          </span>
-          Reset Journal Data?
+          <span class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
+          Reset Account Journal?
         </h3>
         <button id="closeResetModalBtn" class="theme-sub hover:theme-text"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <div class="space-y-2 text-xs theme-sub">
-        <p>This will clear your localStorage data and restore default settings.</p>
+      <div class="space-y-3 text-xs theme-sub">
+        <p>Only the selected account's tagged trades and monthly archive will be permanently deleted. Your other account, starting balance, notes, playbook, and MT5 connection stay untouched.</p>
+        <label class="block text-[10px] uppercase tracking-wider font-bold">Account to reset</label>
+        <select id="resetAccountType" class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text">
+          <option value="DEMO">DEMO account</option><option value="REAL">REAL account</option>
+        </select>
         <div id="resetCloudWarning" class="hidden p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px]">
-          <strong>Cloud Sync Active:</strong> All synced trades, notes &amp; playbook rows in your Supabase account (<span id="resetCloudEmail" class="font-semibold"></span>) will also be permanently deleted.
+          <strong>Signed in:</strong> This reset affects only <span id="resetAccountLabel">DEMO</span> records belonging to <span id="resetCloudEmail" class="font-semibold"></span>.
         </div>
+        <label for="resetConfirmText" class="block text-[10px] uppercase tracking-wider font-bold">Type <span id="resetRequiredPhrase" class="text-rose-400">RESET DEMO</span> to confirm</label>
+        <input id="resetConfirmText" type="text" autocomplete="off" placeholder="RESET DEMO" class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text" />
       </div>
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" id="cancelResetModalBtn" class="px-4 py-2 rounded-lg theme-card border theme-border text-xs theme-text hover:border-indigo-500">Cancel</button>
-        <button type="button" id="confirmResetBtn" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white">Yes, Delete All</button>
+        <button type="button" id="confirmResetBtn" disabled class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white opacity-50 cursor-not-allowed">Reset Selected Account</button>
       </div>
     </div>
   </div>
@@ -3210,58 +3214,77 @@
 
     function closeResetModal() {
       document.getElementById('resetConfirmModal').classList.add('hidden');
+      document.getElementById('resetConfirmText').value = '';
+      updateResetConfirmState();
     }
-    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+    function updateResetConfirmState() {
+      const account = document.getElementById('resetAccountType').value;
+      const phrase = 'RESET ' + account;
+      const input = document.getElementById('resetConfirmText');
+      const button = document.getElementById('confirmResetBtn');
+      document.getElementById('resetRequiredPhrase').textContent = phrase;
+      document.getElementById('resetAccountLabel').textContent = account;
+      input.placeholder = phrase;
+      const valid = input.value.trim().toUpperCase() === phrase;
+      button.disabled = !valid;
+      button.classList.toggle('opacity-50', !valid);
+      button.classList.toggle('cursor-not-allowed', !valid);
+    }
+    document.getElementById('resetDemoBtn').addEventListener('click', async () => {
+      const accountSelect = document.getElementById('resetAccountType');
+      const activeType = document.getElementById('tAccountType')?.value || 'DEMO';
+      accountSelect.value = activeType;
       const warn = document.getElementById('resetCloudWarning');
-      const emailEl = document.getElementById('resetCloudEmail');
       if (sbClient && currentUser) {
         warn.classList.remove('hidden');
-        emailEl.textContent = currentUser.email || 'connected account';
+        document.getElementById('resetCloudEmail').textContent = currentUser.email || 'your account';
       } else {
         warn.classList.add('hidden');
       }
+      document.getElementById('resetConfirmText').value = '';
+      updateResetConfirmState();
       document.getElementById('resetConfirmModal').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     });
+    document.getElementById('resetAccountType').addEventListener('change', () => {
+      document.getElementById('resetConfirmText').value = '';
+      updateResetConfirmState();
+    });
+    document.getElementById('resetConfirmText').addEventListener('input', updateResetConfirmState);
     document.getElementById('closeResetModalBtn').addEventListener('click', closeResetModal);
     document.getElementById('cancelResetModalBtn').addEventListener('click', closeResetModal);
     document.getElementById('confirmResetBtn').addEventListener('click', async () => {
       const btn = document.getElementById('confirmResetBtn');
+      const accountType = document.getElementById('resetAccountType').value;
+      if (document.getElementById('resetConfirmText').value.trim().toUpperCase() !== 'RESET ' + accountType) return;
       const origText = btn.textContent;
       btn.disabled = true;
-      btn.textContent = 'Resetting...';
+      btn.textContent = 'Resetting…';
       try {
         if (sbClient && currentUser) {
-          const { error: tErr } = await sbClient.from('trades').delete().eq('user_id', currentUser.id);
-          if (tErr) {
-            showToast('Supabase delete error: ' + tErr.message);
-            return;
-          }
-          const { error: nErr } = await sbClient.from('notes').delete().eq('user_id', currentUser.id);
-          if (nErr) {
-            showToast('Supabase notes delete error: ' + nErr.message);
-            return;
-          }
-          const { error: pErr } = await sbClient.from('playbook').delete().eq('user_id', currentUser.id);
-          if (pErr) {
-            showToast('Supabase playbook delete error: ' + pErr.message);
-            return;
-          }
+          const { data, error } = await sbClient.functions.invoke('mt5-sync', {
+            body: { action: 'reset_account_trades', account_type: accountType, confirm_text: 'RESET ' + accountType }
+          });
+          if (error) throw new Error((data && data.error) || error.message || 'Account reset failed.');
+          if (!data || !data.ok) throw new Error((data && data.error) || 'Account reset was not confirmed by the server.');
+        } else {
+          // Offline/local mode: only remove explicitly tagged trades for this account.
         }
-        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-        state.trades = [...DEFAULT_TRADES];
-        state.notes = [...DEFAULT_NOTES];
-        state.playbook = [...DEFAULT_PLAYBOOK];
-        state.rules = [...DEFAULT_RULES];
+        state.trades = state.trades.filter(t => String(t.account_type || '').toUpperCase() !== accountType);
         saveState();
         renderAll();
         closeResetModal();
-        showToast(sbClient && currentUser ? 'Local & Supabase trades deleted!' : 'Sample data restored');
+        if (sbClient && currentUser) {
+          await renderAccountArchives();
+          showToast(accountType + ' reset complete. ' + (data.deleted_trades || 0) + ' cloud trade(s) deleted.');
+        } else {
+          showToast(accountType + ' local trades cleared. Unassigned trades were kept.');
+        }
       } catch (err) {
         showToast('Reset failed: ' + (err && err.message ? err.message : 'Unknown error'));
       } finally {
-        btn.disabled = false;
         btn.textContent = origText;
+        updateResetConfirmState();
       }
     });
 
