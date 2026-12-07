@@ -1651,13 +1651,7 @@
             <input type="number" step="0.01" id="tPnl" placeholder="250 or -120" required class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text" />
           </div>
         </div>
-        <div>
-          <label class="block text-[11px] theme-sub mb-1">Account</label>
-          <select id="tAccountType" required class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text font-semibold">
-            <option value="DEMO">DEMO account</option>
-            <option value="REAL">REAL account</option>
-          </select>
-        </div>
+        <div class="text-[10px] theme-sub rounded-lg theme-card border theme-border px-3 py-2">Saving to <strong id="tradeModalAccountMode" class="text-emerald-400">DEMO</strong> journal mode</div>
         <div>
           <label class="block text-[11px] theme-sub mb-1">Outcome</label>
           <select id="tOutcome" class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text font-semibold">
@@ -3086,6 +3080,9 @@
     }
 
     function openAddModal() {
+      const modeLabel = document.getElementById('tradeModalAccountMode');
+      if (modeLabel) { modeLabel.textContent = state.activeAccount; modeLabel.className = state.activeAccount === 'REAL' ? 'text-rose-400' : 'text-emerald-400'; }
+
       document.getElementById('tDate').value = new Date().toISOString().slice(0, 10);
       document.getElementById('addTradeModal').classList.remove('hidden');
     }
