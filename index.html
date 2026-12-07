@@ -4160,6 +4160,9 @@
             strategy: tr.strategy, notes: tr.notes
           }, tr);
         }
+        // Refresh the account/month snapshot only after all selected CSV rows finish syncing.
+        await saveMonthlyAccountArchives();
+        await renderAccountArchives();
       }
       showToast(`Imported ${selected.length} selected trade(s)!`);
     });
