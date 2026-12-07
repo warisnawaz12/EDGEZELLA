@@ -1052,6 +1052,10 @@
           </select>
         </div>
         <div class="flex items-center gap-2">
+          <div id="accountModeSwitch" class="flex items-center gap-1 rounded-xl border theme-border theme-panel p-1 shadow-inner">
+            <button type="button" data-account-mode="DEMO" class="account-mode-btn px-3 py-1.5 rounded-lg text-[11px] font-black transition-all">DEMO</button>
+            <button type="button" data-account-mode="REAL" class="account-mode-btn px-3 py-1.5 rounded-lg text-[11px] font-black transition-all">REAL</button>
+          </div>
           <button id="importCsvTrigger" class="px-2.5 py-1.5 rounded-lg theme-panel border theme-border text-xs font-medium theme-text flex items-center gap-1.5 hover:border-indigo-500">
             <i data-lucide="upload" class="w-3.5 h-3.5 text-indigo-400"></i> Import CSV
           </button>
@@ -1842,7 +1846,7 @@
         <button id="closeResetModalBtn" class="theme-sub hover:theme-text"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="space-y-3 text-xs theme-sub">
-        <p>Only the selected account's tagged trades and monthly archive will be permanently deleted. Your other account, starting balance, notes, playbook, and MT5 connection stay untouched.</p>
+        <p>Only the selected account's tagged trades and monthly archive will be permanently deleted. Your other account, starting balance, notes, and playbook stay untouched.</p>
         <label class="block text-[10px] uppercase tracking-wider font-bold">Account to reset</label>
         <select id="resetAccountType" class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text">
           <option value="DEMO">DEMO account</option><option value="REAL">REAL account</option>
@@ -1898,7 +1902,8 @@
       symbolFilter: 'ALL',
       strategyFilter: 'ALL',
       profileName: 'Trader',
-      profileSub: 'EDGEZELLA PRO'
+      profileSub: 'EDGEZELLA PRO',
+      activeAccount: 'DEMO'
     };
 
     const charts = {};
@@ -1937,6 +1942,7 @@
           if (parsed.profileName) state.profileName = parsed.profileName;
           if (parsed.profileSub) state.profileSub = parsed.profileSub;
           if (parsed.startingBalance !== undefined) state.startingBalance = Number(parsed.startingBalance);
+          state.activeAccount = parsed.activeAccount === 'REAL' ? 'REAL' : 'DEMO';
           return;
         }
       } catch (e) {}
@@ -1949,7 +1955,7 @@
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          trades: state.trades, notes: state.notes, playbook: state.playbook, rules: state.rules, theme: state.theme, profileName: state.profileName, profileSub: state.profileSub, startingBalance: state.startingBalance
+          trades: state.trades, notes: state.notes, playbook: state.playbook, rules: state.rules, theme: state.theme, profileName: state.profileName, profileSub: state.profileSub, startingBalance: state.startingBalance, activeAccount: state.activeAccount
         }));
       } catch (e) {}
     }
@@ -2069,6 +2075,7 @@
 
     function getFilteredTrades() {
       let list = state.trades
+        .filter(t => (String(t.account_type || 'DEMO').toUpperCase() === state.activeAccount))
         .filter(t => state.symbolFilter === 'ALL' || t.symbol === state.symbolFilter)
         .filter(t => state.strategyFilter === 'ALL' || t.strategy === state.strategyFilter)
         .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
@@ -2950,12 +2957,13 @@
         return;
       }
       const archives = data || [];
+      archiveSelectedAccount = state.activeAccount;
       const filtered = archives.filter(a => a.account_type === archiveSelectedAccount);
       host.innerHTML = '<div class="flex gap-2">' +
         ['DEMO','REAL'].map(account => '<button type="button" data-archive-account="' + account + '" class="flex-1 px-4 py-3 rounded-lg border text-xs font-black ' + (archiveSelectedAccount === account ? 'bg-indigo-600 border-indigo-500 text-white' : 'theme-card theme-border theme-text') + '">' + account + ' ARCHIVES</button>').join('') +
         '</div>' +
         (filtered.length ? filtered.map(renderArchiveMonthCard).join('') :
-          '<div class="glass-card p-6 text-center"><div class="text-3xl mb-2">▤</div><div class="text-sm font-bold theme-text">No ' + archiveSelectedAccount + ' monthly records yet</div><p class="text-xs theme-sub mt-1">Account-tagged manual and MT5 trades will appear here automatically after sync.</p></div>') +
+          '<div class="glass-card p-6 text-center"><div class="text-3xl mb-2">▤</div><div class="text-sm font-bold theme-text">No ' + archiveSelectedAccount + ' monthly records yet</div><p class="text-xs theme-sub mt-1">Manual and CSV trades saved in this journal mode will appear here.</p></div>') +
         (archives.some(a => !['DEMO','REAL'].includes(a.account_type)) ? '' : '');
       host.querySelectorAll('[data-archive-account]').forEach(button => button.addEventListener('click', () => {
         archiveSelectedAccount = button.dataset.archiveAccount;
@@ -2978,7 +2986,29 @@
 
     document.getElementById('refreshArchivesBtn')?.addEventListener('click', renderAccountArchives);
 
+    function renderAccountModeSwitch() {
+      document.querySelectorAll('[data-account-mode]').forEach(btn => {
+        const active = btn.dataset.accountMode === state.activeAccount;
+        btn.className = 'account-mode-btn px-3 py-1.5 rounded-lg text-[11px] font-black transition-all ' + (active ? (state.activeAccount === 'REAL' ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/25' : 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/25') : 'theme-sub hover:theme-text');
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      const title = document.getElementById('dashGreeting');
+      if (title) title.textContent = (state.activeAccount === 'REAL' ? 'REAL' : 'DEMO') + ' JOURNAL';
+    }
+    document.querySelectorAll('[data-account-mode]').forEach(btn => btn.addEventListener('click', () => {
+      const next = btn.dataset.accountMode;
+      if (next === state.activeAccount) return;
+      if (next === 'REAL' && !window.confirm('Switch to REAL journal mode? Only REAL trades and archives will be shown. New manual and CSV entries will be saved as REAL. Continue?')) return;
+      state.activeAccount = next;
+      archiveSelectedAccount = next;
+      saveState();
+      renderAll();
+      renderAccountArchives();
+      showToast(next + ' journal selected');
+    }));
+
     function renderAll() {
+      renderAccountModeSwitch();
       populateFilters();
       const trades = getFilteredTrades();
       const m = computeMetrics(trades);
@@ -3160,7 +3190,7 @@
       e.preventDefault();
       const newTrade = {
         id: 't_' + Date.now(),
-        account_type: document.getElementById('tAccountType').value,
+        account_type: state.activeAccount,
         source: 'manual',
         date: document.getElementById('tDate').value,
         symbol: document.getElementById('tSymbol').value.trim().toUpperCase(),
@@ -3391,6 +3421,8 @@
           }
 
           if (tradeObj) {
+            tradeObj.account_type = state.activeAccount;
+            tradeObj.source = 'csv';
             importedRows.push(tradeObj);
           }
         }
@@ -3422,7 +3454,7 @@
     }
     document.getElementById('resetDemoBtn').addEventListener('click', async () => {
       const accountSelect = document.getElementById('resetAccountType');
-      const activeType = document.getElementById('tAccountType')?.value || 'DEMO';
+      const activeType = state.activeAccount;
       accountSelect.value = activeType;
       const warn = document.getElementById('resetCloudWarning');
       if (sbClient && currentUser) {
@@ -4232,7 +4264,7 @@
         }
       });
       if (!selected.length) { showToast('Select at least 1 trade'); return; }
-      for (const tr of selected) state.trades.push(tr);
+      for (const tr of selected) { tr.account_type = state.activeAccount; tr.source = 'csv'; state.trades.push(tr); }
       saveState();
       renderAll();
       document.getElementById('csvPickerModal').classList.add('hidden');
@@ -4240,7 +4272,7 @@
         for (const tr of selected) {
           await syncInsert('trades', {
             date: tr.date, symbol: tr.symbol, side: tr.side,
-            entry: tr.entry, exit: tr.exit, pnl: tr.pnl,
+            entry: tr.entry, exit: tr.exit, pnl: tr.pnl, account_type: state.activeAccount,
             strategy: tr.strategy, notes: tr.notes
           }, tr);
         }
