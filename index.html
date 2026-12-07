@@ -1538,7 +1538,7 @@
       <div class="glass-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="text-sm font-bold theme-text">Account Performance Archive</h3>
-          <p class="text-[11px] theme-sub mt-1">Permanent monthly DEMO and REAL reports. Manual and MT5-synced trades stay separated by account.</p>
+          <p class="text-[11px] theme-sub mt-1">Permanent monthly DEMO and REAL reports. Manual and CSV-imported trades stay separated by account.</p>
         </div>
         <button id="refreshArchivesBtn" class="px-3 py-2 rounded-lg accent-btn text-xs font-semibold">Refresh History</button>
       </div>
@@ -1775,31 +1775,7 @@
           <div class="text-emerald-400 font-bold">● Connected to Supabase</div>
           <div id="authUserEmail" class="theme-sub mt-0.5 break-all"></div>
         </div>
-        <div class="p-3 rounded-lg theme-card border theme-border space-y-2">
-          <div class="font-bold theme-text">Exness MT5 Auto Sync</div>
-          <p class="theme-sub text-[10px]">One EDGEZELLA profile can link only one MT5 account at a time. DEMO and REAL cannot be active together.</p>
-          <div id="mt5AccountStatusCard" class="p-3 rounded-lg bg-slate-900/50 border border-slate-700 space-y-1">
-            <div id="mt5AccountStatusTitle" class="text-xs font-bold text-amber-400">Checking MT5 connection…</div>
-            <div id="mt5AccountStatusDetail" class="text-[10px] text-gray-400">Loading your linked account</div>
-          </div>
-          <select id="mt5AccountType" class="w-full theme-card border theme-border rounded-lg px-3 py-2 text-xs theme-text">
-            <option value="DEMO">DEMO account</option>
-            <option value="REAL">REAL account</option>
-          </select>
-          <button type="button" id="mt5CreateConnectionBtn" class="w-full py-2 rounded-lg bg-indigo-600 text-white font-semibold">Create MT5 Connection</button>
-          <button type="button" id="mt5DisconnectArchiveBtn" class="hidden w-full py-2 rounded-lg bg-rose-600/15 border border-rose-500/40 text-rose-300 text-xs font-bold">Disconnect &amp; Archive Account</button>
-          <p id="mt5ArchiveHint" class="hidden text-[10px] text-amber-300">This saves the complete account history and monthly performance report, then clears the active trade dashboard for the next account.</p>
-          <div id="mt5ConnectionStatus" class="hidden text-[10px] theme-sub break-words"></div>
-          <div id="mt5TokenWrap" class="hidden space-y-1">
-            <label class="text-[10px] text-amber-400">One-time token — copy it now</label>
-            <div class="flex gap-1">
-              <input id="mt5TokenValue" readonly class="min-w-0 flex-1 theme-card border theme-border rounded px-2 py-1.5 text-[10px] theme-text" />
-              <button type="button" id="mt5CopyTokenBtn" class="px-3 rounded bg-emerald-600 text-white">Copy</button>
-            </div>
-            <p class="text-[10px] text-amber-400">Never share this token. It grants trade-upload access for this account type.</p>
-          </div>
-        </div>
-        <button id="authSignOutBtn" class="w-full py-2 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-400 font-semibold">Sign Out</button>
+      <button id="authSignOutBtn" class="w-full py-2 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-400 font-semibold">Sign Out</button>
       </div>
     </div>
   </div>
@@ -3342,7 +3318,7 @@
         const sep = headerLine.includes('\t') ? '\t' : (headerLine.includes(';') ? ';' : ',');
         const headers = splitCsvRow(headerLine, sep).map(h => h.toLowerCase());
 
-        const isMt5 = headers.some(h => h.includes('profit') || h.includes('type') || h.includes('time'));
+        const isBrokerCsv = headers.some(h => h.includes('profit') || h.includes('type') || h.includes('time'));
         let added = 0;
         const importedRows = [];
 
@@ -3351,7 +3327,7 @@
           if (cols.length < 4) continue;
 
           let tradeObj = null;
-          if (isMt5 && !headers.includes('pnl')) {
+          if (isBrokerCsv && !headers.includes('pnl')) {
             const idxTime = headers.findIndex(h => h.includes('closing time') || h.includes('time') || h.includes('date'));
             const idxSym = headers.findIndex(h => h.includes('symbol'));
             const idxType = headers.findIndex(h => h.includes('type') || h.includes('side'));
@@ -3591,14 +3567,7 @@
           _lastSyncedUserId = user.id;
           await pullFromSupabase();
         }
-        await refreshMt5ConnectionStatus();
       } else {
-        const statusTitle = document.getElementById('mt5AccountStatusTitle');
-        const statusDetail = document.getElementById('mt5AccountStatusDetail');
-        if (statusTitle) statusTitle.textContent = 'No MT5 account linked';
-        if (statusDetail) statusDetail.textContent = 'Sign in and create a DEMO or REAL connection.';
-        const createBtn = document.getElementById('mt5CreateConnectionBtn');
-        if (createBtn) createBtn.disabled = true;
         _lastSyncedUserId = null;
         document.getElementById('authBtnLabel').textContent = 'Sign In';
         document.getElementById('authForm').classList.remove('hidden');
@@ -3787,133 +3756,6 @@
         } else {
           msg.textContent = 'Account created! Agar Supabase mein Confirm Email ON hai toh usay OFF kar ke dobara Sign In karo.';
         }
-      }
-    });
-
-    async function refreshMt5ConnectionStatus() {
-      const title = document.getElementById('mt5AccountStatusTitle');
-      const detail = document.getElementById('mt5AccountStatusDetail');
-      const select = document.getElementById('mt5AccountType');
-      const button = document.getElementById('mt5CreateConnectionBtn');
-      const disconnectBtn = document.getElementById('mt5DisconnectArchiveBtn');
-      const archiveHint = document.getElementById('mt5ArchiveHint');
-      if (!title || !detail || !button) return;
-      if (!sbClient || !currentUser) {
-        title.textContent = 'No MT5 account linked';
-        detail.textContent = 'Sign in to view your MT5 connection.';
-        button.disabled = true;
-        if (disconnectBtn) disconnectBtn.classList.add('hidden');
-        if (archiveHint) archiveHint.classList.add('hidden');
-        return;
-      }
-      title.textContent = 'Checking MT5 connection…';
-      button.disabled = true;
-      try {
-        const { data, error } = await sbClient.functions.invoke('mt5-sync', { body: { action: 'get_connection' } });
-        if (error) throw error;
-        if (data && data.connection) {
-          const account = data.connection;
-          title.textContent = account.account_type + ' ACCOUNT ' + (account.last_seen_at ? 'CONNECTED' : 'LINKED — WAITING FOR MT5');
-          title.className = 'text-xs font-bold ' + (account.account_type === 'REAL' ? 'text-rose-400' : 'text-emerald-400');
-          detail.textContent = 'Only this account is allowed' + (account.mt5_login ? ' · MT5 Login: ' + account.mt5_login : '') + (account.last_seen_at ? ' · Last sync: ' + new Date(account.last_seen_at).toLocaleString() : '');
-          select.value = account.account_type;
-          select.disabled = true;
-          const manualAccountSelect = document.getElementById('tAccountType');
-          if (manualAccountSelect) manualAccountSelect.value = account.account_type;
-          button.textContent = 'One account limit active';
-          button.disabled = true;
-          if (disconnectBtn) disconnectBtn.classList.add('hidden');
-          if (archiveHint) archiveHint.classList.add('hidden');
-        } else {
-          title.textContent = 'No MT5 account linked';
-          title.className = 'text-xs font-bold text-amber-400';
-          detail.textContent = 'Choose DEMO or REAL. Only one can be linked at a time.';
-          select.disabled = false;
-          button.textContent = 'Create MT5 Connection';
-          button.disabled = false;
-          if (disconnectBtn) disconnectBtn.classList.add('hidden');
-          if (archiveHint) archiveHint.classList.add('hidden');
-        }
-      } catch (err) {
-        title.textContent = 'Could not check MT5 status';
-        title.className = 'text-xs font-bold text-amber-400';
-        detail.textContent = err.message || 'Please refresh and try again.';
-        button.disabled = false;
-        if (disconnectBtn) disconnectBtn.classList.add('hidden');
-        if (archiveHint) archiveHint.classList.add('hidden');
-      }
-    }
-
-    document.getElementById('mt5CreateConnectionBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('mt5CreateConnectionBtn');
-      const status = document.getElementById('mt5ConnectionStatus');
-      const tokenWrap = document.getElementById('mt5TokenWrap');
-      tokenWrap.classList.add('hidden');
-      status.classList.remove('hidden');
-      status.textContent = 'Creating secure connection...';
-      btn.disabled = true;
-      try {
-        if (!sbClient || !currentUser) throw new Error('Sign in to EDGEZELLA first.');
-        const accountType = document.getElementById('mt5AccountType').value;
-        const { data, error } = await sbClient.functions.invoke('mt5-sync', {
-          body: { action: 'create_connection', account_type: accountType }
-        });
-        if (error) throw new Error((data && data.error) || error.message || 'Could not create connection.');
-        if (!data || !data.token) throw new Error((data && data.error) || 'An MT5 account is already linked. Disconnect it before changing account type.');
-        document.getElementById('mt5TokenValue').value = data.token;
-        tokenWrap.classList.remove('hidden');
-        status.textContent = accountType + ' connection created. Copy the token now; it cannot be displayed again.';
-        await refreshMt5ConnectionStatus();
-      } catch (err) {
-        status.textContent = 'Connection error: ' + (err.message || 'Please try again.');
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    document.getElementById('mt5DisconnectArchiveBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('mt5DisconnectArchiveBtn');
-      const status = document.getElementById('mt5ConnectionStatus');
-      const confirmed = window.confirm('Disconnect this MT5 account and archive its COMPLETE trade history and monthly performance? The active Trades dashboard will be cleared for the next account. Archived records will remain available in Account Archives.');
-      if (!confirmed) return;
-      btn.disabled = true;
-      btn.textContent = 'Saving archive…';
-      status.classList.remove('hidden');
-      status.textContent = 'Syncing latest trades before archive…';
-      try {
-        if (!sbClient || !currentUser) throw new Error('Sign in to EDGEZELLA first.');
-        const syncResult = await pullFromSupabase();
-        if (syncResult === false) throw new Error('Cloud sync failed. Nothing was archived or disconnected; retry after sync is fixed.');
-        status.textContent = 'Saving account history and disconnecting MT5…';
-        const { data, error } = await sbClient.functions.invoke('mt5-sync', { body: { action: 'archive_disconnect' } });
-        if (error) throw new Error((data && data.error) || error.message || 'Archive failed.');
-        if (!data || !data.ok) throw new Error((data && data.error) || 'Archive could not be completed.');
-        state.trades = [];
-        saveState();
-        renderAll();
-        document.getElementById('mt5TokenWrap').classList.add('hidden');
-        status.textContent = 'Account archived successfully. Active trade dashboard is now clear.';
-        await refreshMt5ConnectionStatus();
-        await renderAccountArchives();
-        switchTab('archives');
-        showToast('Account archived. New account can start from zero.');
-      } catch (err) {
-        status.textContent = 'Archive/disconnect error: ' + (err.message || 'Please retry.');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Disconnect & Archive Account';
-      }
-    });
-
-    document.getElementById('mt5CopyTokenBtn').addEventListener('click', async () => {
-      const value = document.getElementById('mt5TokenValue').value;
-      try {
-        await navigator.clipboard.writeText(value);
-        document.getElementById('mt5ConnectionStatus').textContent = 'Token copied. Store it privately.';
-      } catch (e) {
-        document.getElementById('mt5TokenValue').select();
-        document.execCommand('copy');
-        document.getElementById('mt5ConnectionStatus').textContent = 'Copy attempted. Verify it was copied.';
       }
     });
 
