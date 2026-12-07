@@ -1336,7 +1336,7 @@
             <button data-goto="trades" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">View All →</button>
           </div>
           <div id="recentTradesPanel" class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
+            <table class="w-full min-w-[900px] text-left text-xs table-auto">
               <thead>
                 <tr class="theme-sub border-b theme-border">
                   <th class="pb-2 font-medium">Date</th>
@@ -2458,20 +2458,20 @@
       );
       document.getElementById('tradeTableCount').textContent = `${filtered.length} trades`;
       document.getElementById('allTradesBody').innerHTML = filtered.map(t => `
-        <tr class="hover:opacity-80">
-          <td class="py-2.5 theme-sub">${t.date}</td>
-          <td class="py-2.5 font-semibold theme-text"><span class="inline-flex items-center gap-2">${getPairLogo(t.symbol)}<span>${t.symbol}</span></span></td>
-          <td class="py-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${t.side === 'LONG' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">${t.side}</span></td>
+        <tr class="hover:bg-white/[0.025] transition-colors">
+          <td class="whitespace-nowrap px-3 py-3 theme-sub">${t.date}</td>
+          <td class="whitespace-nowrap px-3 py-3 font-semibold theme-text"><span class="inline-flex items-center gap-2.5 whitespace-nowrap">${getPairLogo(t.symbol)}<span>${t.symbol}</span></span></td>
+          <td class="whitespace-nowrap px-3 py-3"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${t.side === 'LONG' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">${t.side}</span></td>
           <td class="py-2.5">
-            <div class="inline-flex items-center gap-1.5">
+            <div class="inline-flex items-center gap-2.5 whitespace-nowrap">
               <span class="font-semibold ${t.outcome === 'SL' ? 'text-rose-500' : (t.outcome === 'BE' ? 'text-amber-400' : 'text-emerald-500')}">${t.outcome || (t.pnl > 0 ? 'TP' : (t.pnl < 0 ? 'SL' : 'BE'))}</span>
               <input type="text" value="${t.rMultiple || (t.pnl > 0 ? '+1R' : (t.pnl < 0 ? '-1R' : '0R'))}" onchange="updateTradeR('${t.id}', this.value)" class="w-14 px-1.5 py-0.5 rounded theme-card border theme-border text-[11px] font-bold theme-text text-center focus:border-blue-500 focus:outline-none" title="Edit R (e.g. +1R, +3R, -1R)" />
             </div>
           </td>
-          <td class="py-2.5 text-indigo-400">${t.strategy}</td>
-          <td class="py-2.5 theme-sub max-w-[200px] truncate">${t.notes || '-'}</td>
-          <td class="py-2.5 text-right font-bold ${t.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${fmtVal(t.pnl)}</td>
-          <td class="py-2.5 text-right">
+          <td class="whitespace-nowrap px-3 py-3 text-indigo-400">${t.strategy}</td>
+          <td class="px-3 py-3 theme-sub max-w-[200px] truncate">${t.notes || '-'}</td>
+          <td class="whitespace-nowrap px-3 py-3 text-right font-bold ${t.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${fmtVal(t.pnl)}</td>
+          <td class="whitespace-nowrap px-3 py-3 text-right">
             <button onclick="deleteTrade('${t.id}')" class="theme-muted hover:text-rose-500 p-1" title="Delete trade">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
