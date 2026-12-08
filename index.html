@@ -3636,6 +3636,7 @@
           _lastSyncedUserId = user.id;
           await pullFromSupabase();
         }
+        if (window.hideEdgeLoading) window.hideEdgeLoading();
       } else {
         _lastSyncedUserId = null;
         document.getElementById('authBtnLabel').textContent = 'Sign In';
