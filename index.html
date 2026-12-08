@@ -441,32 +441,33 @@
       transition:opacity .22s ease,visibility .22s ease;
     }
     #edgeRefreshOverlay.is-active { opacity:1; visibility:visible; pointer-events:auto; }
-    /* Subtle animated corner tracers — keep the center clean and minimal. */
-    #edgeRefreshOverlay::before {
-      content:""; position:absolute; inset:18px; pointer-events:none; z-index:0;
-      background:
-        linear-gradient(90deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left top/46px 2px no-repeat,
-        linear-gradient(180deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left top/2px 46px no-repeat,
-        linear-gradient(270deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right top/46px 2px no-repeat,
-        linear-gradient(180deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right top/2px 46px no-repeat,
-        linear-gradient(90deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left bottom/46px 2px no-repeat,
-        linear-gradient(0deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left bottom/2px 46px no-repeat,
-        linear-gradient(270deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right bottom/46px 2px no-repeat,
-        linear-gradient(0deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right bottom/2px 46px no-repeat;
-      opacity:.62; filter:drop-shadow(0 0 5px rgba(var(--refresh-accent-rgb),.45));
-      animation:edgeCornerTrace 2.6s ease-in-out infinite;
+    /* Full-screen square frame with light travelling around all four edges. */
+    .edge-loading-frame { position:absolute; inset:14px; z-index:0; pointer-events:none; border:1px solid rgba(var(--refresh-accent-rgb),.17); border-radius:3px; overflow:hidden; }
+    .edge-loading-frame span { position:absolute; display:block; filter:drop-shadow(0 0 5px rgba(var(--refresh-accent-rgb),.75)); }
+    .edge-frame-top,.edge-frame-bottom { width:24%; height:2px; background:linear-gradient(90deg,transparent,var(--refresh-accent),#fff,var(--refresh-accent),transparent); }
+    .edge-frame-top { top:0; left:0; animation:edgeFrameTop 2.7s linear infinite; }
+    .edge-frame-bottom { bottom:0; right:0; animation:edgeFrameBottom 2.7s linear infinite; }
+    .edge-frame-right,.edge-frame-left { width:2px; height:24%; background:linear-gradient(180deg,transparent,var(--refresh-accent),#fff,var(--refresh-accent),transparent); }
+    .edge-frame-right { right:0; top:0; animation:edgeFrameRight 2.7s linear infinite; animation-delay:.675s; }
+    .edge-frame-left { left:0; bottom:0; animation:edgeFrameLeft 2.7s linear infinite; animation-delay:.675s; }
+    @keyframes edgeFrameTop { from { transform:translateX(-110%); } to { transform:translateX(520%); } }
+    @keyframes edgeFrameRight { from { transform:translateY(-110%); } to { transform:translateY(520%); } }
+    @keyframes edgeFrameBottom { from { transform:translateX(110%); } to { transform:translateX(-520%); } }
+    @keyframes edgeFrameLeft { from { transform:translateY(110%); } to { transform:translateY(-520%); } }
+    @media (max-width:640px) {
+      #dashboardToolbarRow { flex-wrap:wrap; align-items:flex-start; row-gap:9px; }
+      #dashboardToolbarRow > div:first-child { flex:1 1 100%; width:100%; min-width:0; }
+      #dashboardToolbarRow > div:last-child { flex:1 1 100%; width:100%; min-width:0; justify-content:flex-end; flex-wrap:wrap; }
+      #dashboardToolbarRow #pageTitle { max-width:32vw; }
+      #dashboardToolbarRow #edgezellaRefreshBtn { margin-left:auto; }
     }
-    #edgeRefreshOverlay::after {
-      content:""; position:absolute; inset:18px; pointer-events:none; z-index:0;
-      background:
-        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) left top/8px 8px no-repeat,
-        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) right top/8px 8px no-repeat,
-        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) left bottom/8px 8px no-repeat,
-        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) right bottom/8px 8px no-repeat;
-      opacity:.28; animation:edgeCornerSpark 1.9s ease-in-out infinite alternate;
+    @media (min-width:641px) and (max-width:900px) {
+      #dashboardToolbarRow { flex-wrap:wrap; row-gap:8px; }
+      #dashboardToolbarRow > div:last-child { margin-left:auto; }
     }
-    @keyframes edgeCornerTrace { 0%,100% { opacity:.38; filter:drop-shadow(0 0 2px rgba(var(--refresh-accent-rgb),.25)); } 50% { opacity:.95; filter:drop-shadow(0 0 9px rgba(var(--refresh-accent-rgb),.72)); } }
-    @keyframes edgeCornerSpark { from { opacity:.16; transform:scale(.985); } to { opacity:.72; transform:scale(1); } }
+    @media (prefers-reduced-motion:reduce) {
+      .edge-loading-frame span { animation-duration:8s !important; }
+    }
     .edge-refresh-panel { position:relative; z-index:1; width:auto; text-align:center; padding:18px; background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .32s ease-out both; }
     .edge-refresh-heading { margin-top:12px; font-family:Inter,system-ui,sans-serif; font-size:13px; line-height:1.35; font-weight:600; letter-spacing:.01em; color:#e5e7eb; }
     .edge-refresh-title-accent { color:var(--refresh-accent); }
@@ -1005,7 +1006,7 @@
 
     <!-- Top Action Header (3-dot left + Account pinned top-right corner) -->
     <header class="space-y-2.5 pb-2.5 border-b theme-border">
-      <div class="flex items-center justify-between gap-3">
+      <div id="dashboardToolbarRow" class="flex items-center justify-between gap-3">
         <!-- Far Left: 3-dot toggle + Page Title -->
         <div class="flex items-center gap-2.5 min-w-0">
           <button id="desktopSidebarToggleBtn" class="hidden lg:inline-flex p-1.5 rounded-lg theme-panel border theme-border theme-sub hover:theme-text hover:border-indigo-500 transition shrink-0" title="Toggle Sidebar">
@@ -4384,6 +4385,7 @@
   </script>
 
   <div id="edgeRefreshOverlay" aria-live="polite" aria-hidden="true">
+    <div class="edge-loading-frame" aria-hidden="true"><span class="edge-frame-top"></span><span class="edge-frame-right"></span><span class="edge-frame-bottom"></span><span class="edge-frame-left"></span></div>
     <div class="edge-refresh-panel">
       <div class="edge-refresh-orbit" aria-hidden="true"><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span></div>
       <div class="edge-refresh-heading">Hang tight<span class="edge-refresh-title-accent">...</span></div>
