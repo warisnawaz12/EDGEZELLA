@@ -442,18 +442,18 @@
     }
     #edgeRefreshOverlay.is-active { opacity:1; visibility:visible; pointer-events:auto; }
     /* Full-screen square frame with light travelling around all four edges. */
-    .edge-loading-frame { position:absolute; inset:14px; z-index:0; pointer-events:none; border:1px solid rgba(var(--refresh-accent-rgb),.17); border-radius:3px; overflow:hidden; }
-    .edge-loading-frame span { position:absolute; display:block; filter:drop-shadow(0 0 5px rgba(var(--refresh-accent-rgb),.75)); }
-    .edge-frame-top,.edge-frame-bottom { width:24%; height:2px; background:linear-gradient(90deg,transparent,var(--refresh-accent),#fff,var(--refresh-accent),transparent); }
-    .edge-frame-top { top:0; left:0; animation:edgeFrameTop 2.7s linear infinite; }
-    .edge-frame-bottom { bottom:0; right:0; animation:edgeFrameBottom 2.7s linear infinite; }
-    .edge-frame-right,.edge-frame-left { width:2px; height:24%; background:linear-gradient(180deg,transparent,var(--refresh-accent),#fff,var(--refresh-accent),transparent); }
-    .edge-frame-right { right:0; top:0; animation:edgeFrameRight 2.7s linear infinite; animation-delay:.675s; }
-    .edge-frame-left { left:0; bottom:0; animation:edgeFrameLeft 2.7s linear infinite; animation-delay:.675s; }
-    @keyframes edgeFrameTop { from { transform:translateX(-110%); } to { transform:translateX(520%); } }
-    @keyframes edgeFrameRight { from { transform:translateY(-110%); } to { transform:translateY(520%); } }
-    @keyframes edgeFrameBottom { from { transform:translateX(110%); } to { transform:translateX(-520%); } }
-    @keyframes edgeFrameLeft { from { transform:translateY(110%); } to { transform:translateY(-520%); } }
+    .edge-loading-frame { position:absolute; inset:clamp(10px,1.8vw,24px); z-index:0; pointer-events:none; border:1px solid rgba(var(--refresh-accent-rgb),.17); border-radius:3px; overflow:hidden; }
+    .edge-loading-frame span { position:absolute; display:block; filter:drop-shadow(0 0 6px rgba(var(--refresh-accent-rgb),.78)); will-change:transform; }
+    .edge-frame-top,.edge-frame-bottom { width:20%; height:2px; background:linear-gradient(90deg,transparent,var(--refresh-accent),#fff,var(--refresh-accent),transparent); }
+    .edge-frame-top { top:0; left:0; animation:edgeFrameTop 3s linear infinite; }
+    .edge-frame-bottom { bottom:0; right:0; animation:edgeFrameBottom 3s linear infinite; }
+    .edge-frame-right,.edge-frame-left { width:2px; height:20%; background:linear-gradient(180deg,transparent,var(--refresh-accent),#fff,var(--refresh-accent),transparent); }
+    .edge-frame-right { right:0; top:0; animation:edgeFrameRight 3s linear infinite; animation-delay:.75s; }
+    .edge-frame-left { left:0; bottom:0; animation:edgeFrameLeft 3s linear infinite; animation-delay:.75s; }
+    @keyframes edgeFrameTop { from { transform:translateX(-110%); } to { transform:translateX(500%); } }
+    @keyframes edgeFrameRight { from { transform:translateY(-110%); } to { transform:translateY(500%); } }
+    @keyframes edgeFrameBottom { from { transform:translateX(110%); } to { transform:translateX(-500%); } }
+    @keyframes edgeFrameLeft { from { transform:translateY(110%); } to { transform:translateY(-500%); } }
     @media (max-width:640px) {
       #dashboardToolbarRow { flex-wrap:wrap; align-items:flex-start; row-gap:9px; }
       #dashboardToolbarRow > div:first-child { flex:1 1 100%; width:100%; min-width:0; }
@@ -468,8 +468,8 @@
     @media (prefers-reduced-motion:reduce) {
       .edge-loading-frame span { animation-duration:8s !important; }
     }
-    .edge-refresh-panel { position:relative; z-index:1; width:auto; text-align:center; padding:18px; background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .32s ease-out both; }
-    .edge-refresh-heading { margin-top:12px; font-family:Inter,system-ui,sans-serif; font-size:13px; line-height:1.35; font-weight:600; letter-spacing:.01em; color:#e5e7eb; }
+    .edge-refresh-panel { position:relative; z-index:1; width:min(92vw,360px); text-align:center; padding:clamp(10px,1.5vw,18px); background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .32s ease-out both; }
+    .edge-refresh-heading { margin-top:10px; font-family:Inter,system-ui,sans-serif; font-size:clamp(13px,1.15vw,16px); line-height:1.35; font-weight:650; letter-spacing:.005em; color:#e5e7eb; }
     .edge-refresh-title-accent { color:var(--refresh-accent); }
     @keyframes edgeRefreshPop { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
     .edge-refresh-orbit { width:34px; height:19px; margin:0 auto; display:flex; align-items:center; justify-content:center; gap:2px; position:relative; }
@@ -479,11 +479,11 @@
     .edge-wave-bar:nth-child(4n) { animation-delay:-.43s; height:9px; }
     .edge-wave-bar:nth-child(5n) { animation-delay:-.24s; }
     @keyframes edgeWave { 0%,100% { transform:scaleY(.42); opacity:.55; } 50% { transform:scaleY(1); opacity:1; } }
-    .edge-refresh-progress { width:42px; height:2px; overflow:hidden; border-radius:99px; background:rgba(var(--refresh-accent-rgb),.14); margin:12px auto 0; }
+    .edge-refresh-progress { width:clamp(38px,4vw,52px); height:2px; overflow:hidden; border-radius:99px; background:rgba(var(--refresh-accent-rgb),.14); margin:8px auto 0; }
     .edge-refresh-progress::after { content:""; display:block; width:38%; height:100%; border-radius:inherit; background:var(--refresh-accent); box-shadow:0 0 7px var(--refresh-accent); animation:edgeRefreshSweep 1.05s ease-in-out infinite; }
     @keyframes edgeRefreshSweep { from { transform:translateX(-110%); } to { transform:translateX(370%); } }
-    @media (max-width:480px) { .edge-refresh-panel { padding:14px; } .edge-refresh-heading { font-size:12px; } }
-    @media (min-width:900px) { .edge-refresh-panel { transform:scale(1.05); } }
+    @media (max-width:480px) { .edge-refresh-panel { width:min(92vw,320px); padding:10px; } .edge-refresh-heading { font-size:13px; } }
+    @media (min-width:900px) { .edge-refresh-panel { width:min(36vw,380px); } }
     @media (prefers-reduced-motion:reduce) { .edge-wave-bar,.edge-refresh-progress::after,.edge-refresh-panel { animation-duration:2.5s !important; } }
 
     .date-range-trigger { min-height:34px; white-space:nowrap; font-weight:650; letter-spacing:.01em; transition:border-color .22s ease, box-shadow .22s ease, background .22s ease, transform .22s ease; }
