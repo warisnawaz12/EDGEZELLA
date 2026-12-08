@@ -436,24 +436,37 @@
     #edgeRefreshOverlay {
       --refresh-accent: var(--accent, #f59e0b);
       --refresh-accent-rgb: var(--accent-rgb, 245,158,11);
-      position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
-      padding: 24px; background: rgba(2, 4, 8, .965); backdrop-filter: blur(13px); -webkit-backdrop-filter: blur(13px);
-      opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .42s cubic-bezier(.22,.8,.25,1), visibility .42s ease;
+      position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center;
+      padding:24px; overflow:hidden; background:rgba(1,3,8,.975); backdrop-filter:blur(15px); -webkit-backdrop-filter:blur(15px);
+      opacity:0; visibility:hidden; pointer-events:none; transition:opacity .42s cubic-bezier(.22,.8,.25,1),visibility .42s ease;
     }
-    #edgeRefreshOverlay.is-active { opacity: 1; visibility: visible; pointer-events: auto; }
-    .edge-refresh-panel { width: min(340px, 100%); text-align: center; padding: 18px 22px; background: transparent; border: 0; box-shadow: none; animation: edgeRefreshPop .55s cubic-bezier(.16,1,.3,1) both; }
-    .edge-refresh-title-accent { color: var(--refresh-accent); }
-    @keyframes edgeRefreshPop { from { opacity: 0; transform: translateY(16px) scale(.96); filter: blur(5px); } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
-    .edge-refresh-orbit { position: relative; width: 68px; height: 68px; margin: 0 auto 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(var(--refresh-accent-rgb), .16); background: radial-gradient(circle, rgba(var(--refresh-accent-rgb), .16), rgba(var(--refresh-accent-rgb), .015) 72%); box-shadow: 0 0 42px rgba(var(--refresh-accent-rgb), .12), inset 0 0 22px rgba(var(--refresh-accent-rgb), .06); }
-    .edge-refresh-orbit::before, .edge-refresh-orbit::after { content: ''; position: absolute; inset: -5px; border: 1px solid transparent; border-top-color: var(--refresh-accent); border-right-color: rgba(var(--refresh-accent-rgb), .35); border-radius: 50%; animation: edgeRefreshSpin 1.05s linear infinite; }
-    .edge-refresh-orbit::after { inset: 5px; border-top-color: rgba(255,255,255,.85); border-right-color: transparent; animation-duration: 1.65s; animation-direction: reverse; }
-    .edge-refresh-orbit svg { width: 24px; height: 24px; color: var(--refresh-accent); animation: edgeRefreshPulse 1.7s ease-in-out infinite; }
-    @keyframes edgeRefreshSpin { to { transform: rotate(360deg); } }
-    @keyframes edgeRefreshPulse { 0%,100% { opacity:.72; transform:scale(.92); } 50% { opacity:1; transform:scale(1.08); } }
-    .edge-refresh-progress { width: 150px; height: 2px; overflow: hidden; border-radius: 999px; background: rgba(var(--refresh-accent-rgb), .12); margin: 24px auto 0; }
-    .edge-refresh-progress::after { content: ''; display: block; width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, transparent, var(--refresh-accent), rgba(255,255,255,.8), transparent); animation: edgeRefreshSweep 1.25s ease-in-out infinite; }
-    @keyframes edgeRefreshSweep { from { transform: translateX(-130%); } to { transform: translateX(360%); } }
-    @media (prefers-reduced-motion: reduce) { .edge-refresh-icon, .edge-refresh-orbit::before, .edge-refresh-orbit::after, .edge-refresh-orbit svg, .edge-refresh-progress::after, .edge-refresh-panel { animation-duration: 2.5s !important; } }
+    #edgeRefreshOverlay.is-active { opacity:1; visibility:visible; pointer-events:auto; }
+    .edge-loading-lines { position:absolute; inset:-12%; opacity:.8; pointer-events:none; background:
+      repeating-linear-gradient(90deg, transparent 0 23px, rgba(var(--refresh-accent-rgb),.16) 24px, transparent 25px 48px),
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(var(--refresh-accent-rgb),.08) 40px, transparent 41px 80px);
+      mask-image:radial-gradient(ellipse at center, black 0%, transparent 72%); -webkit-mask-image:radial-gradient(ellipse at center, black 0%, transparent 72%);
+      animation:edgeLineDrift 7s linear infinite;
+    }
+    .edge-loading-lines::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 7px,rgba(var(--refresh-accent-rgb),.45) 8px,transparent 9px 31px); transform:translateX(-12%); animation:edgeLineSweep 2.8s ease-in-out infinite alternate; }
+    .edge-loading-lines::after { content:""; position:absolute; left:0; right:0; top:50%; height:1px; background:linear-gradient(90deg,transparent,var(--refresh-accent),rgba(255,255,255,.7),var(--refresh-accent),transparent); box-shadow:0 0 22px rgba(var(--refresh-accent-rgb),.8); animation:edgeScan 2.2s ease-in-out infinite; }
+    @keyframes edgeLineDrift { to { background-position:48px 0,0 80px; } }
+    @keyframes edgeLineSweep { from { transform:translateX(-14%) scaleX(.86); opacity:.45; } to { transform:translateX(14%) scaleX(1.08); opacity:1; } }
+    @keyframes edgeScan { 0%,100% { transform:translateY(-80px); opacity:0; } 45%,55% { opacity:.9; } 50% { transform:translateY(80px); } }
+    .edge-refresh-panel { position:relative; z-index:1; width:min(360px,100%); text-align:center; padding:22px; background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .58s cubic-bezier(.16,1,.3,1) both; }
+    .edge-refresh-title-accent { color:var(--refresh-accent); }
+    @keyframes edgeRefreshPop { from { opacity:0; transform:translateY(18px) scale(.96); filter:blur(6px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
+    .edge-refresh-orbit { width:82px; height:62px; margin:0 auto 23px; display:flex; align-items:center; justify-content:center; gap:5px; position:relative; }
+    .edge-refresh-orbit::before { content:""; position:absolute; inset:0; border-top:1px solid rgba(var(--refresh-accent-rgb),.45); border-bottom:1px solid rgba(var(--refresh-accent-rgb),.18); transform:skewY(-12deg); box-shadow:0 0 25px rgba(var(--refresh-accent-rgb),.14); }
+    .edge-refresh-orbit i { display:none; }
+    .edge-wave-bar { display:block; width:3px; height:20px; border-radius:9px; background:var(--refresh-accent); box-shadow:0 0 12px rgba(var(--refresh-accent-rgb),.65); transform-origin:center; animation:edgeWave 1s ease-in-out infinite; }
+    .edge-wave-bar:nth-child(2n) { animation-delay:-.18s; height:30px; }
+    .edge-wave-bar:nth-child(3n) { animation-delay:-.36s; height:40px; }
+    .edge-wave-bar:nth-child(4n) { animation-delay:-.52s; height:25px; }
+    @keyframes edgeWave { 0%,100% { transform:scaleY(.38); opacity:.48; } 50% { transform:scaleY(1); opacity:1; } }
+    .edge-refresh-progress { width:176px; height:2px; overflow:hidden; border-radius:999px; background:rgba(var(--refresh-accent-rgb),.14); margin:24px auto 0; }
+    .edge-refresh-progress::after { content:""; display:block; width:35%; height:100%; border-radius:inherit; background:linear-gradient(90deg,transparent,var(--refresh-accent),#fff,transparent); box-shadow:0 0 12px var(--refresh-accent); animation:edgeRefreshSweep 1.35s cubic-bezier(.4,0,.2,1) infinite; }
+    @keyframes edgeRefreshSweep { from { transform:translateX(-130%); } to { transform:translateX(390%); } }
+    @media (prefers-reduced-motion:reduce) { .edge-loading-lines,.edge-loading-lines::before,.edge-loading-lines::after,.edge-wave-bar,.edge-refresh-progress::after,.edge-refresh-panel { animation-duration:3s !important; } }
   
     .date-range-trigger { min-height:34px; white-space:nowrap; font-weight:650; letter-spacing:.01em; transition:border-color .22s ease, box-shadow .22s ease, background .22s ease, transform .22s ease; }
     .date-range-trigger:hover { transform:translateY(-1px); }
@@ -4350,10 +4363,11 @@
   </script>
 
   <div id="edgeRefreshOverlay" aria-live="polite" aria-hidden="true">
+    <div class="edge-loading-lines"></div>
     <div class="edge-refresh-panel">
-      <div class="edge-refresh-orbit"><i data-lucide="refresh-cw"></i></div>
-      <div class="text-xl font-extrabold tracking-tight text-white">Hang tight<span class="edge-refresh-title-accent">...</span></div>
-      <p class="text-xs text-slate-400 mt-2">Refreshing your EDGEZELLA workspace</p>
+      <div class="edge-refresh-orbit" aria-hidden="true"><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span></div>
+      <div class="edge-refresh-heading text-xl font-extrabold tracking-tight text-white">Hang tight<span class="edge-refresh-title-accent">...</span></div>
+      <p class="edge-refresh-detail text-xs text-slate-400 mt-2">Refreshing your EDGEZELLA workspace</p>
       <div class="edge-refresh-progress"></div>
       <p class="text-[10px] text-slate-500 mt-3">Please wait a moment</p>
     </div>
@@ -4364,8 +4378,8 @@
       const overlay = document.getElementById('edgeRefreshOverlay');
       if (!button || !overlay) return;
       window.showEdgeLoading = function (message, duration) {
-        const title = overlay.querySelector('.edge-refresh-panel > div.text-xl');
-        const detail = overlay.querySelector('.edge-refresh-panel > p.text-xs');
+        const title = overlay.querySelector('.edge-refresh-heading');
+        const detail = overlay.querySelector('.edge-refresh-detail');
         if (title) title.innerHTML = (message || 'Hang tight') + '<span class="edge-refresh-title-accent">...</span>';
         if (detail) detail.textContent = 'Updating your EDGEZELLA workspace';
         overlay.classList.add('is-active');
@@ -4385,15 +4399,30 @@
         window.showEdgeLoading('Hang tight', 0);
         window.setTimeout(function () { window.location.reload(); }, 1050);
       });
-      const showForAction = (label, duration = 560) => window.showEdgeLoading && window.showEdgeLoading(label, duration);
+      const showForAction = (label, duration = 850) => window.showEdgeLoading && window.showEdgeLoading(label, duration);
+      const pageLoadingText = {
+        dashboard:['Preparing dashboard', 'Your performance overview is loading'],
+        calendar:['Opening trading calendar', 'Organizing your monthly trading activity'],
+        dayview:['Loading day view', 'Preparing your selected trading day'],
+        trades:['Loading trade history', 'Gathering your journal entries'],
+        archives:['Opening account archives', 'Loading your saved monthly records'],
+        reports:['Preparing reports', 'Calculating your trading statistics'],
+        notebook:['Opening notebook', 'Loading your trading notes'],
+        playbook:['Loading playbook', 'Preparing your trading setups'],
+        replay:['Preparing trade replay', 'Loading your recorded trade data'],
+        progress:['Loading progress tracker', 'Updating your trading goals'],
+        insights:['Preparing insights', 'Reviewing your performance data'],
+        calculator:['Opening risk calculator', 'Preparing your risk tools']
+      };
       document.querySelectorAll('.nav-btn, [data-goto]').forEach(el => el.addEventListener('click', () => {
         const tab = el.dataset.tab || el.dataset.goto;
-        if (tab === 'calendar' || tab === 'trades') showForAction(tab === 'calendar' ? 'Loading calendar' : 'Loading trades', 650);
+        const copy = pageLoadingText[tab];
+        if (copy) { showForAction(copy[0], 900); const detail = overlay.querySelector('.edge-refresh-detail'); if(detail) detail.textContent = copy[1]; }
       }));
       ['prevMonthBtn','nextMonthBtn','fullPrevMonthBtn','fullNextMonthBtn','thisMonthBtn'].forEach(id => {
-        document.getElementById(id)?.addEventListener('click', () => showForAction('Updating calendar', 620));
+        document.getElementById(id)?.addEventListener('click', () => showForAction('Updating calendar', 850));
       });
-      document.getElementById('dateRangeApply')?.addEventListener('click', () => showForAction('Applying date range', 620));
+      document.getElementById('dateRangeApply')?.addEventListener('click', () => showForAction('Applying date range', 850));
 
     })();
   </script>
