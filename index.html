@@ -4469,9 +4469,8 @@
         const copy = pageLoadingText[tab];
         if (copy) showForAction(copy[0], 900, copy[1]);
       }));
-      ['prevMonthBtn','nextMonthBtn','fullPrevMonthBtn','fullNextMonthBtn','thisMonthBtn'].forEach(id => {
-        document.getElementById(id)?.addEventListener('click', () => showForAction('Updating calendar', 850));
-      });
+      // Month-to-month navigation keeps the calendar's native transition.
+      // The full loading screen is reserved for opening the Calendar tab.
       document.getElementById('dateRangeApply')?.addEventListener('click', () => showForAction('Applying date range', 850));
 
     })();
