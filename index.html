@@ -441,6 +441,32 @@
       transition:opacity .22s ease,visibility .22s ease;
     }
     #edgeRefreshOverlay.is-active { opacity:1; visibility:visible; pointer-events:auto; }
+    /* Subtle animated corner tracers — keep the center clean and minimal. */
+    #edgeRefreshOverlay::before {
+      content:""; position:absolute; inset:18px; pointer-events:none; z-index:0;
+      background:
+        linear-gradient(90deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left top/46px 2px no-repeat,
+        linear-gradient(180deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left top/2px 46px no-repeat,
+        linear-gradient(270deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right top/46px 2px no-repeat,
+        linear-gradient(180deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right top/2px 46px no-repeat,
+        linear-gradient(90deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left bottom/46px 2px no-repeat,
+        linear-gradient(0deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) left bottom/2px 46px no-repeat,
+        linear-gradient(270deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right bottom/46px 2px no-repeat,
+        linear-gradient(0deg,var(--refresh-accent),rgba(var(--refresh-accent-rgb),.12)) right bottom/2px 46px no-repeat;
+      opacity:.62; filter:drop-shadow(0 0 5px rgba(var(--refresh-accent-rgb),.45));
+      animation:edgeCornerTrace 2.6s ease-in-out infinite;
+    }
+    #edgeRefreshOverlay::after {
+      content:""; position:absolute; inset:18px; pointer-events:none; z-index:0;
+      background:
+        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) left top/8px 8px no-repeat,
+        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) right top/8px 8px no-repeat,
+        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) left bottom/8px 8px no-repeat,
+        radial-gradient(circle,var(--refresh-accent) 0 1px,transparent 3px) right bottom/8px 8px no-repeat;
+      opacity:.28; animation:edgeCornerSpark 1.9s ease-in-out infinite alternate;
+    }
+    @keyframes edgeCornerTrace { 0%,100% { opacity:.38; filter:drop-shadow(0 0 2px rgba(var(--refresh-accent-rgb),.25)); } 50% { opacity:.95; filter:drop-shadow(0 0 9px rgba(var(--refresh-accent-rgb),.72)); } }
+    @keyframes edgeCornerSpark { from { opacity:.16; transform:scale(.985); } to { opacity:.72; transform:scale(1); } }
     .edge-refresh-panel { position:relative; z-index:1; width:auto; text-align:center; padding:18px; background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .32s ease-out both; }
     .edge-refresh-heading { margin-top:12px; font-family:Inter,system-ui,sans-serif; font-size:13px; line-height:1.35; font-weight:600; letter-spacing:.01em; color:#e5e7eb; }
     .edge-refresh-title-accent { color:var(--refresh-accent); }
