@@ -437,36 +437,42 @@
       --refresh-accent: var(--accent, #f59e0b);
       --refresh-accent-rgb: var(--accent-rgb, 245,158,11);
       position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center;
-      padding:24px; overflow:hidden; background:rgba(1,3,8,.975); backdrop-filter:blur(15px); -webkit-backdrop-filter:blur(15px);
-      opacity:0; visibility:hidden; pointer-events:none; transition:opacity .42s cubic-bezier(.22,.8,.25,1),visibility .42s ease;
+      padding:clamp(18px,4vw,36px); overflow:hidden; background:rgba(1,3,8,.982); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+      opacity:0; visibility:hidden; pointer-events:none; transition:opacity .48s cubic-bezier(.22,.8,.25,1),visibility .48s ease;
+      isolation:isolate;
     }
     #edgeRefreshOverlay.is-active { opacity:1; visibility:visible; pointer-events:auto; }
-    .edge-loading-lines { position:absolute; inset:-12%; opacity:.8; pointer-events:none; background:
-      repeating-linear-gradient(90deg, transparent 0 23px, rgba(var(--refresh-accent-rgb),.16) 24px, transparent 25px 48px),
-      repeating-linear-gradient(0deg, transparent 0 39px, rgba(var(--refresh-accent-rgb),.08) 40px, transparent 41px 80px);
-      mask-image:radial-gradient(ellipse at center, black 0%, transparent 72%); -webkit-mask-image:radial-gradient(ellipse at center, black 0%, transparent 72%);
-      animation:edgeLineDrift 7s linear infinite;
+    .edge-loading-lines { position:absolute; inset:-8%; opacity:.72; pointer-events:none;
+      background:repeating-linear-gradient(90deg,transparent 0 31px,rgba(var(--refresh-accent-rgb),.12) 32px,transparent 33px 64px),
+      repeating-linear-gradient(0deg,transparent 0 47px,rgba(var(--refresh-accent-rgb),.065) 48px,transparent 49px 96px);
+      mask-image:radial-gradient(ellipse at center,black 0%,rgba(0,0,0,.8) 34%,transparent 76%); -webkit-mask-image:radial-gradient(ellipse at center,black 0%,rgba(0,0,0,.8) 34%,transparent 76%);
+      animation:edgeLineDrift 9s linear infinite;
     }
-    .edge-loading-lines::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 7px,rgba(var(--refresh-accent-rgb),.45) 8px,transparent 9px 31px); transform:translateX(-12%); animation:edgeLineSweep 2.8s ease-in-out infinite alternate; }
-    .edge-loading-lines::after { content:""; position:absolute; left:0; right:0; top:50%; height:1px; background:linear-gradient(90deg,transparent,var(--refresh-accent),rgba(255,255,255,.7),var(--refresh-accent),transparent); box-shadow:0 0 22px rgba(var(--refresh-accent-rgb),.8); animation:edgeScan 2.2s ease-in-out infinite; }
-    @keyframes edgeLineDrift { to { background-position:48px 0,0 80px; } }
-    @keyframes edgeLineSweep { from { transform:translateX(-14%) scaleX(.86); opacity:.45; } to { transform:translateX(14%) scaleX(1.08); opacity:1; } }
-    @keyframes edgeScan { 0%,100% { transform:translateY(-80px); opacity:0; } 45%,55% { opacity:.9; } 50% { transform:translateY(80px); } }
-    .edge-refresh-panel { position:relative; z-index:1; width:min(360px,100%); text-align:center; padding:22px; background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .58s cubic-bezier(.16,1,.3,1) both; }
+    .edge-loading-lines::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 13px,rgba(var(--refresh-accent-rgb),.36) 14px,transparent 15px 42px); transform:translateX(-10%); animation:edgeLineSweep 3.4s cubic-bezier(.4,0,.2,1) infinite alternate; }
+    .edge-loading-lines::after { content:""; position:absolute; left:4%; right:4%; top:50%; height:1px; background:linear-gradient(90deg,transparent,rgba(var(--refresh-accent-rgb),.45),var(--refresh-accent),rgba(255,255,255,.88),var(--refresh-accent),rgba(var(--refresh-accent-rgb),.45),transparent); box-shadow:0 0 18px rgba(var(--refresh-accent-rgb),.65); animation:edgeScan 2.8s cubic-bezier(.45,0,.55,1) infinite; }
+    @keyframes edgeLineDrift { to { background-position:64px 0,0 96px; } }
+    @keyframes edgeLineSweep { from { transform:translateX(-12%) scaleX(.92); opacity:.4; } to { transform:translateX(12%) scaleX(1.04); opacity:.9; } }
+    @keyframes edgeScan { 0%,100% { transform:translateY(-110px); opacity:0; } 44%,56% { opacity:.8; } 50% { transform:translateY(110px); } }
+    .edge-refresh-panel { position:relative; z-index:1; width:min(440px,100%); text-align:center; padding:clamp(18px,3vw,30px); background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .68s cubic-bezier(.16,1,.3,1) both; }
+    .edge-refresh-heading { font-family:Inter,system-ui,sans-serif; font-size:clamp(21px,2.2vw,28px); line-height:1.25; font-weight:800; letter-spacing:-.035em; text-wrap:balance; }
+    .edge-refresh-detail { font-size:clamp(13px,1.15vw,15px); line-height:1.65; letter-spacing:.005em; text-wrap:balance; }
     .edge-refresh-title-accent { color:var(--refresh-accent); }
-    @keyframes edgeRefreshPop { from { opacity:0; transform:translateY(18px) scale(.96); filter:blur(6px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
-    .edge-refresh-orbit { width:82px; height:62px; margin:0 auto 23px; display:flex; align-items:center; justify-content:center; gap:5px; position:relative; }
-    .edge-refresh-orbit::before { content:""; position:absolute; inset:0; border-top:1px solid rgba(var(--refresh-accent-rgb),.45); border-bottom:1px solid rgba(var(--refresh-accent-rgb),.18); transform:skewY(-12deg); box-shadow:0 0 25px rgba(var(--refresh-accent-rgb),.14); }
+    @keyframes edgeRefreshPop { from { opacity:0; transform:translateY(20px) scale(.97); filter:blur(7px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
+    .edge-refresh-orbit { width:clamp(82px,7vw,96px); height:66px; margin:0 auto 25px; display:flex; align-items:center; justify-content:center; gap:5px; position:relative; }
+    .edge-refresh-orbit::before { content:""; position:absolute; inset:0; border-top:1px solid rgba(var(--refresh-accent-rgb),.55); border-bottom:1px solid rgba(var(--refresh-accent-rgb),.24); transform:skewY(-12deg); box-shadow:0 0 28px rgba(var(--refresh-accent-rgb),.18); animation:edgeFramePulse 2.5s ease-in-out infinite; }
+    @keyframes edgeFramePulse { 0%,100% { opacity:.55; transform:skewY(-12deg) scaleX(.94); } 50% { opacity:1; transform:skewY(-12deg) scaleX(1.04); } }
     .edge-refresh-orbit i { display:none; }
-    .edge-wave-bar { display:block; width:3px; height:20px; border-radius:9px; background:var(--refresh-accent); box-shadow:0 0 12px rgba(var(--refresh-accent-rgb),.65); transform-origin:center; animation:edgeWave 1s ease-in-out infinite; }
+    .edge-wave-bar { display:block; width:3px; height:20px; border-radius:9px; background:var(--refresh-accent); box-shadow:0 0 12px rgba(var(--refresh-accent-rgb),.7); transform-origin:center; animation:edgeWave 1.05s ease-in-out infinite; }
     .edge-wave-bar:nth-child(2n) { animation-delay:-.18s; height:30px; }
     .edge-wave-bar:nth-child(3n) { animation-delay:-.36s; height:40px; }
     .edge-wave-bar:nth-child(4n) { animation-delay:-.52s; height:25px; }
-    @keyframes edgeWave { 0%,100% { transform:scaleY(.38); opacity:.48; } 50% { transform:scaleY(1); opacity:1; } }
-    .edge-refresh-progress { width:176px; height:2px; overflow:hidden; border-radius:999px; background:rgba(var(--refresh-accent-rgb),.14); margin:24px auto 0; }
-    .edge-refresh-progress::after { content:""; display:block; width:35%; height:100%; border-radius:inherit; background:linear-gradient(90deg,transparent,var(--refresh-accent),#fff,transparent); box-shadow:0 0 12px var(--refresh-accent); animation:edgeRefreshSweep 1.35s cubic-bezier(.4,0,.2,1) infinite; }
-    @keyframes edgeRefreshSweep { from { transform:translateX(-130%); } to { transform:translateX(390%); } }
-    @media (prefers-reduced-motion:reduce) { .edge-loading-lines,.edge-loading-lines::before,.edge-loading-lines::after,.edge-wave-bar,.edge-refresh-progress::after,.edge-refresh-panel { animation-duration:3s !important; } }
+    @keyframes edgeWave { 0%,100% { transform:scaleY(.38); opacity:.42; } 50% { transform:scaleY(1); opacity:1; } }
+    .edge-refresh-progress { width:min(220px,72%); height:2px; overflow:hidden; border-radius:999px; background:rgba(var(--refresh-accent-rgb),.16); margin:26px auto 0; box-shadow:0 0 12px rgba(var(--refresh-accent-rgb),.08); }
+    .edge-refresh-progress::after { content:""; display:block; width:34%; height:100%; border-radius:inherit; background:linear-gradient(90deg,transparent,var(--refresh-accent),#fff,transparent); box-shadow:0 0 13px var(--refresh-accent); animation:edgeRefreshSweep 1.4s cubic-bezier(.4,0,.2,1) infinite; }
+    @keyframes edgeRefreshSweep { from { transform:translateX(-135%); } to { transform:translateX(420%); } }
+    @media (max-width:480px) { .edge-refresh-panel { width:min(390px,100%); } .edge-refresh-heading { font-size:clamp(21px,5.5vw,25px); } .edge-loading-lines { opacity:.62; } }
+    @media (min-width:900px) { .edge-refresh-panel { width:min(480px,100%); } .edge-refresh-orbit { transform:scale(1.06); margin-bottom:30px; } }
+    @media (prefers-reduced-motion:reduce) { .edge-loading-lines,.edge-loading-lines::before,.edge-loading-lines::after,.edge-wave-bar,.edge-refresh-progress::after,.edge-refresh-panel,.edge-refresh-orbit::before { animation-duration:3s !important; } }
   
     .date-range-trigger { min-height:34px; white-space:nowrap; font-weight:650; letter-spacing:.01em; transition:border-color .22s ease, box-shadow .22s ease, background .22s ease, transform .22s ease; }
     .date-range-trigger:hover { transform:translateY(-1px); }
@@ -3597,11 +3603,13 @@
         sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
           auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
-        sbClient.auth.getSession().then(({ data }) => {
+        sbClient.auth.getSession().then(async ({ data }) => {
           if (data && data.session && data.session.user) {
-            setLoggedInUser(data.session.user);
+            await setLoggedInUser(data.session.user);
+          } else if (window.hideEdgeLoading) {
+            window.hideEdgeLoading();
           }
-        });
+        }).catch(() => { if (window.hideEdgeLoading) window.hideEdgeLoading(); });
         sbClient.auth.onAuthStateChange((event, session) => {
           if (event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') return;
           if (session && session.user) {
@@ -3727,6 +3735,7 @@
         saveState();
         await saveMonthlyAccountArchives();
         renderAll();
+        if (window.animateDashboardNumbers) requestAnimationFrame(() => window.animateDashboardNumbers());
         showToast(pushedCount > 0 ? `Uploaded ${pushedCount} & synced ${state.trades.length} trades!` : `Synced ${state.trades.length} cloud trades!`);
         return true;
       } catch (e) {
@@ -4377,47 +4386,86 @@
       const button = document.getElementById('edgezellaRefreshBtn');
       const overlay = document.getElementById('edgeRefreshOverlay');
       if (!button || !overlay) return;
-      window.showEdgeLoading = function (message, duration) {
+      window.showEdgeLoading = function (message, duration, subtitle) {
         const title = overlay.querySelector('.edge-refresh-heading');
         const detail = overlay.querySelector('.edge-refresh-detail');
-        if (title) title.innerHTML = (message || 'Hang tight') + '<span class="edge-refresh-title-accent">...</span>';
-        if (detail) detail.textContent = 'Updating your EDGEZELLA workspace';
+        if (title) title.innerHTML = (message || 'Hang Tight') + '<span class="edge-refresh-title-accent">...</span>';
+        if (detail) detail.textContent = subtitle || 'Updating Your EDGEZELLA Workspace';
         overlay.classList.add('is-active');
         overlay.setAttribute('aria-hidden', 'false');
         try { if (window.lucide) window.lucide.createIcons(); } catch (e) {}
         if (window.__edgeLoadingTimer) clearTimeout(window.__edgeLoadingTimer);
-        if (duration !== 0) window.__edgeLoadingTimer = window.setTimeout(() => {
-          overlay.classList.remove('is-active');
-          overlay.setAttribute('aria-hidden', 'true');
-        }, duration || 620);
+        if (duration !== 0) window.__edgeLoadingTimer = window.setTimeout(() => window.hideEdgeLoading(), duration || 850);
+      };
+      window.hideEdgeLoading = function () {
+        if (window.__edgeLoadingTimer) clearTimeout(window.__edgeLoadingTimer);
+        overlay.classList.remove('is-active');
+        overlay.setAttribute('aria-hidden', 'true');
+        try { sessionStorage.removeItem('edgeReloadLoading'); } catch (e) {}
+      };
+      let edgeReloadPending = false;
+      try { edgeReloadPending = sessionStorage.getItem('edgeReloadLoading') === '1'; } catch (e) {}
+      if (edgeReloadPending) {
+        window.showEdgeLoading('Refreshing EDGEZELLA', 0, 'Syncing Your Latest Trades And Performance');
+        window.__edgeReloadFallback = window.setTimeout(() => window.hideEdgeLoading(), 12000);
+      }
+      window.animateDashboardNumbers = function () {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const ids = ['kpiNetPnl','kpiReturnPct','kpiWinRate','kpiTotalTrades','kpiAvgRatio','kpiAvgWinText','kpiAvgLossText','kpiTotalR','kpiDayStreak','kpiTradeStreak','stripExpectancy','stripSqn','stripDrawdown','stripBestDay','stripWorstDay','edgeScoreValue','retDaily','retWeekly','retMonthly','retTotalTrades','sidebarBalance'];
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          if (!el || el.dataset.counting === '1' || el.children.length) return;
+          const finalText = (el.textContent || '').trim();
+          const match = finalText.match(/^([^0-9]*)([0-9][0-9,]*(?:\.[0-9]+)?)(.*)$/);
+          if (!match) return;
+          const prefix = match[1], raw = match[2], suffix = match[3];
+          const target = Number(raw.replace(/,/g, ''));
+          if (!Number.isFinite(target) || target === 0) return;
+          const decimals = (raw.split('.')[1] || '').length;
+          const grouping = raw.includes(',');
+          el.dataset.counting = '1';
+          const start = performance.now(), duration = 920;
+          const tick = now => {
+            const t = Math.min(1, (now - start) / duration);
+            const eased = 1 - Math.pow(1 - t, 3);
+            const value = target * eased;
+            const formatted = new Intl.NumberFormat('en-US', {minimumFractionDigits:decimals,maximumFractionDigits:decimals,useGrouping:grouping}).format(value);
+            el.textContent = prefix + formatted + suffix;
+            if (t < 1) requestAnimationFrame(tick);
+            else { el.textContent = finalText; delete el.dataset.counting; }
+          };
+          el.textContent = prefix + new Intl.NumberFormat('en-US', {minimumFractionDigits:decimals,maximumFractionDigits:decimals,useGrouping:grouping}).format(0) + suffix;
+          requestAnimationFrame(tick);
+        });
       };
       button.addEventListener('click', function () {
         if (button.dataset.refreshing === 'true') return;
         button.dataset.refreshing = 'true';
         button.disabled = true;
         button.querySelector('span').textContent = 'Refreshing';
-        window.showEdgeLoading('Hang tight', 0);
-        window.setTimeout(function () { window.location.reload(); }, 1050);
+        try { sessionStorage.setItem('edgeReloadLoading', '1'); } catch (e) {}
+        window.showEdgeLoading('Refreshing EDGEZELLA', 0, 'Syncing Your Latest Trades And Performance');
+        window.setTimeout(function () { window.location.reload(); }, 850);
       });
-      const showForAction = (label, duration = 850) => window.showEdgeLoading && window.showEdgeLoading(label, duration);
+      const showForAction = (label, duration = 850, subtitle) => window.showEdgeLoading && window.showEdgeLoading(label, duration, subtitle);
       const pageLoadingText = {
-        dashboard:['Preparing dashboard', 'Your performance overview is loading'],
-        calendar:['Opening trading calendar', 'Organizing your monthly trading activity'],
-        dayview:['Loading day view', 'Preparing your selected trading day'],
-        trades:['Loading trade history', 'Gathering your journal entries'],
-        archives:['Opening account archives', 'Loading your saved monthly records'],
-        reports:['Preparing reports', 'Calculating your trading statistics'],
-        notebook:['Opening notebook', 'Loading your trading notes'],
-        playbook:['Loading playbook', 'Preparing your trading setups'],
-        replay:['Preparing trade replay', 'Loading your recorded trade data'],
-        progress:['Loading progress tracker', 'Updating your trading goals'],
-        insights:['Preparing insights', 'Reviewing your performance data'],
-        calculator:['Opening risk calculator', 'Preparing your risk tools']
+        dashboard:['Preparing Dashboard', 'Your Performance Overview Is Being Updated'],
+        calendar:['Opening Trading Calendar', 'Organizing Your Monthly Trading Activity'],
+        dayview:['Loading Day View', 'Preparing Your Selected Trading Day'],
+        trades:['Loading Trade History', 'Gathering Your Journal Entries'],
+        archives:['Opening Account Archives', 'Loading Your Saved Monthly Records'],
+        reports:['Preparing Reports', 'Calculating Your Trading Statistics'],
+        notebook:['Opening Notebook', 'Loading Your Trading Notes'],
+        playbook:['Loading Playbook', 'Preparing Your Trading Setups'],
+        replay:['Preparing Trade Replay', 'Loading Your Recorded Trade Data'],
+        progress:['Loading Progress Tracker', 'Updating Your Trading Goals'],
+        insights:['Preparing Insights', 'Reviewing Your Performance Data'],
+        calculator:['Opening Risk Calculator', 'Preparing Your Risk Tools']
       };
       document.querySelectorAll('.nav-btn, [data-goto]').forEach(el => el.addEventListener('click', () => {
         const tab = el.dataset.tab || el.dataset.goto;
         const copy = pageLoadingText[tab];
-        if (copy) { showForAction(copy[0], 900); const detail = overlay.querySelector('.edge-refresh-detail'); if(detail) detail.textContent = copy[1]; }
+        if (copy) showForAction(copy[0], 900, copy[1]);
       }));
       ['prevMonthBtn','nextMonthBtn','fullPrevMonthBtn','fullNextMonthBtn','thisMonthBtn'].forEach(id => {
         document.getElementById(id)?.addEventListener('click', () => showForAction('Updating calendar', 850));
