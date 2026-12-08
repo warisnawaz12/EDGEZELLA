@@ -437,43 +437,28 @@
       --refresh-accent: var(--accent, #f59e0b);
       --refresh-accent-rgb: var(--accent-rgb, 245,158,11);
       position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center;
-      padding:clamp(18px,4vw,36px); overflow:hidden; background:#020306; backdrop-filter:none; -webkit-backdrop-filter:none;
-      opacity:0; visibility:hidden; pointer-events:none; transition:opacity .32s cubic-bezier(.22,.8,.25,1),visibility .32s ease;
-      isolation:isolate;
+      padding:20px; overflow:hidden; background:#000; opacity:0; visibility:hidden; pointer-events:none;
+      transition:opacity .22s ease,visibility .22s ease;
     }
     #edgeRefreshOverlay.is-active { opacity:1; visibility:visible; pointer-events:auto; }
-    .edge-loading-lines { position:absolute; inset:0; opacity:.92; pointer-events:none;
-      background:repeating-linear-gradient(90deg,transparent 0 27px,rgba(var(--refresh-accent-rgb),.17) 28px,transparent 29px 56px),
-      repeating-linear-gradient(0deg,transparent 0 63px,rgba(var(--refresh-accent-rgb),.045) 64px,transparent 65px 128px);
-      mask-image:radial-gradient(ellipse at center,black 0%,rgba(0,0,0,.94) 52%,rgba(0,0,0,.3) 100%); -webkit-mask-image:radial-gradient(ellipse at center,black 0%,rgba(0,0,0,.94) 52%,rgba(0,0,0,.3) 100%);
-      animation:edgeLineDrift 5.8s linear infinite;
-    }
-    .edge-loading-lines::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(var(--refresh-accent-rgb),.52) 10px,transparent 11px 34px); transform:translateX(-10%); animation:edgeLineSweep 2.25s cubic-bezier(.4,0,.2,1) infinite alternate; }
-    .edge-loading-lines::after { content:""; position:absolute; left:0; right:0; top:50%; height:1px; background:linear-gradient(90deg,transparent,rgba(var(--refresh-accent-rgb),.35),var(--refresh-accent),rgba(255,255,255,.95),var(--refresh-accent),rgba(var(--refresh-accent-rgb),.35),transparent); box-shadow:0 0 22px rgba(var(--refresh-accent-rgb),.78); animation:edgeScan 2.15s cubic-bezier(.45,0,.55,1) infinite; }
-    @keyframes edgeLineDrift { to { background-position:64px 0,0 96px; } }
-    @keyframes edgeLineSweep { from { transform:translateX(-12%) scaleX(.92); opacity:.4; } to { transform:translateX(12%) scaleX(1.04); opacity:.9; } }
-    @keyframes edgeScan { 0%,100% { transform:translateY(-110px); opacity:0; } 44%,56% { opacity:.8; } 50% { transform:translateY(110px); } }
-    .edge-refresh-panel { position:relative; z-index:1; width:min(440px,100%); text-align:center; padding:clamp(18px,3vw,30px); background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .68s cubic-bezier(.16,1,.3,1) both; }
-    .edge-refresh-heading { font-family:Inter,system-ui,sans-serif; font-size:clamp(21px,2.2vw,28px); line-height:1.25; font-weight:800; letter-spacing:-.035em; text-wrap:balance; }
-    .edge-refresh-detail { font-size:clamp(13px,1.15vw,15px); line-height:1.65; letter-spacing:.005em; text-wrap:balance; }
+    .edge-refresh-panel { position:relative; z-index:1; width:auto; text-align:center; padding:18px; background:transparent; border:0; box-shadow:none; animation:edgeRefreshPop .32s ease-out both; }
+    .edge-refresh-heading { margin-top:12px; font-family:Inter,system-ui,sans-serif; font-size:13px; line-height:1.35; font-weight:600; letter-spacing:.01em; color:#e5e7eb; }
     .edge-refresh-title-accent { color:var(--refresh-accent); }
-    @keyframes edgeRefreshPop { from { opacity:0; transform:translateY(20px) scale(.97); filter:blur(7px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
-    .edge-refresh-orbit { width:clamp(82px,7vw,96px); height:66px; margin:0 auto 25px; display:flex; align-items:center; justify-content:center; gap:5px; position:relative; }
-    .edge-refresh-orbit::before { content:""; position:absolute; inset:0; border-top:1px solid rgba(var(--refresh-accent-rgb),.55); border-bottom:1px solid rgba(var(--refresh-accent-rgb),.24); transform:skewY(-12deg); box-shadow:0 0 28px rgba(var(--refresh-accent-rgb),.18); animation:edgeFramePulse 2.5s ease-in-out infinite; }
-    @keyframes edgeFramePulse { 0%,100% { opacity:.55; transform:skewY(-12deg) scaleX(.94); } 50% { opacity:1; transform:skewY(-12deg) scaleX(1.04); } }
-    .edge-refresh-orbit i { display:none; }
-    .edge-wave-bar { display:block; width:3px; height:20px; border-radius:9px; background:var(--refresh-accent); box-shadow:0 0 12px rgba(var(--refresh-accent-rgb),.7); transform-origin:center; animation:edgeWave 1.05s ease-in-out infinite; }
-    .edge-wave-bar:nth-child(2n) { animation-delay:-.18s; height:30px; }
-    .edge-wave-bar:nth-child(3n) { animation-delay:-.36s; height:40px; }
-    .edge-wave-bar:nth-child(4n) { animation-delay:-.52s; height:25px; }
-    @keyframes edgeWave { 0%,100% { transform:scaleY(.38); opacity:.42; } 50% { transform:scaleY(1); opacity:1; } }
-    .edge-refresh-progress { width:min(220px,72%); height:2px; overflow:hidden; border-radius:999px; background:rgba(var(--refresh-accent-rgb),.16); margin:26px auto 0; box-shadow:0 0 12px rgba(var(--refresh-accent-rgb),.08); }
-    .edge-refresh-progress::after { content:""; display:block; width:34%; height:100%; border-radius:inherit; background:linear-gradient(90deg,transparent,var(--refresh-accent),#fff,transparent); box-shadow:0 0 13px var(--refresh-accent); animation:edgeRefreshSweep 1.4s cubic-bezier(.4,0,.2,1) infinite; }
-    @keyframes edgeRefreshSweep { from { transform:translateX(-135%); } to { transform:translateX(420%); } }
-    @media (max-width:480px) { .edge-refresh-panel { width:min(390px,100%); } .edge-refresh-heading { font-size:clamp(21px,5.5vw,25px); } .edge-loading-lines { opacity:.62; } }
-    @media (min-width:900px) { .edge-refresh-panel { width:min(480px,100%); } .edge-refresh-orbit { transform:scale(1.06); margin-bottom:30px; } }
-    @media (prefers-reduced-motion:reduce) { .edge-loading-lines,.edge-loading-lines::before,.edge-loading-lines::after,.edge-wave-bar,.edge-refresh-progress::after,.edge-refresh-panel,.edge-refresh-orbit::before { animation-duration:3s !important; } }
-  
+    @keyframes edgeRefreshPop { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+    .edge-refresh-orbit { width:34px; height:19px; margin:0 auto; display:flex; align-items:center; justify-content:center; gap:2px; position:relative; }
+    .edge-wave-bar { display:block; width:3px; height:7px; border-radius:2px; background:var(--refresh-accent); box-shadow:0 0 7px rgba(var(--refresh-accent-rgb),.42); transform-origin:center; animation:edgeWave .78s ease-in-out infinite; }
+    .edge-wave-bar:nth-child(2n) { animation-delay:-.16s; height:11px; }
+    .edge-wave-bar:nth-child(3n) { animation-delay:-.31s; height:15px; }
+    .edge-wave-bar:nth-child(4n) { animation-delay:-.43s; height:9px; }
+    .edge-wave-bar:nth-child(5n) { animation-delay:-.24s; }
+    @keyframes edgeWave { 0%,100% { transform:scaleY(.42); opacity:.55; } 50% { transform:scaleY(1); opacity:1; } }
+    .edge-refresh-progress { width:42px; height:2px; overflow:hidden; border-radius:99px; background:rgba(var(--refresh-accent-rgb),.14); margin:12px auto 0; }
+    .edge-refresh-progress::after { content:""; display:block; width:38%; height:100%; border-radius:inherit; background:var(--refresh-accent); box-shadow:0 0 7px var(--refresh-accent); animation:edgeRefreshSweep 1.05s ease-in-out infinite; }
+    @keyframes edgeRefreshSweep { from { transform:translateX(-110%); } to { transform:translateX(370%); } }
+    @media (max-width:480px) { .edge-refresh-panel { padding:14px; } .edge-refresh-heading { font-size:12px; } }
+    @media (min-width:900px) { .edge-refresh-panel { transform:scale(1.05); } }
+    @media (prefers-reduced-motion:reduce) { .edge-wave-bar,.edge-refresh-progress::after,.edge-refresh-panel { animation-duration:2.5s !important; } }
+
     .date-range-trigger { min-height:34px; white-space:nowrap; font-weight:650; letter-spacing:.01em; transition:border-color .22s ease, box-shadow .22s ease, background .22s ease, transform .22s ease; }
     .date-range-trigger:hover { transform:translateY(-1px); }
     .date-range-trigger:hover, .date-range-trigger[aria-expanded="true"] { border-color:rgba(var(--accent-rgb),.76); box-shadow:0 0 0 3px rgba(var(--accent-rgb),.10), 0 5px 18px rgba(var(--accent-rgb),.10); }
@@ -4373,13 +4358,10 @@
   </script>
 
   <div id="edgeRefreshOverlay" aria-live="polite" aria-hidden="true">
-    <div class="edge-loading-lines"></div>
     <div class="edge-refresh-panel">
-      <div class="edge-refresh-orbit" aria-hidden="true"><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span></div>
-      <div class="edge-refresh-heading text-xl font-extrabold tracking-tight text-white">Hang tight<span class="edge-refresh-title-accent">...</span></div>
-      <p class="edge-refresh-detail text-xs text-slate-400 mt-2">Refreshing your EDGEZELLA workspace</p>
-      <div class="edge-refresh-progress"></div>
-      <p class="text-[10px] text-slate-500 mt-3">Please wait a moment</p>
+      <div class="edge-refresh-orbit" aria-hidden="true"><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span><span class="edge-wave-bar"></span></div>
+      <div class="edge-refresh-heading">Hang tight<span class="edge-refresh-title-accent">...</span></div>
+      <div class="edge-refresh-progress" aria-hidden="true"></div>
     </div>
   </div>
   <script>
@@ -4389,9 +4371,7 @@
       if (!button || !overlay) return;
       window.showEdgeLoading = function (message, duration, subtitle) {
         const title = overlay.querySelector('.edge-refresh-heading');
-        const detail = overlay.querySelector('.edge-refresh-detail');
-        if (title) title.innerHTML = (message || 'Hang Tight') + '<span class="edge-refresh-title-accent">...</span>';
-        if (detail) detail.textContent = subtitle || 'Updating Your EDGEZELLA Workspace';
+        if (title) title.innerHTML = 'Hang tight<span class="edge-refresh-title-accent">...</span>';
         overlay.classList.add('is-active');
         overlay.setAttribute('aria-hidden', 'false');
         try { if (window.lucide) window.lucide.createIcons(); } catch (e) {}
