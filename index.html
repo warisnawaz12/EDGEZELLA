@@ -4476,8 +4476,9 @@
         button.disabled = true;
         button.querySelector('span').textContent = 'Refreshing';
         try { sessionStorage.setItem('edgeReloadLoading', '1'); } catch (e) {}
-        window.showEdgeLoading('Refreshing EDGEZELLA', 0, 'Syncing Your Latest Trades And Performance');
-        window.setTimeout(function () { window.location.reload(); }, 850);
+        // Show the full-screen loader only after the new page loads.
+        // Showing it here as well creates a second visible loading sequence across reload.
+        window.setTimeout(function () { window.location.reload(); }, 150);
       });
       const showForAction = (label, duration = 850, subtitle) => window.showEdgeLoading && window.showEdgeLoading(label, duration, subtitle);
       const pageLoadingText = {
