@@ -4434,7 +4434,7 @@
       let dashboardCounterFrame = 0;
       window.animateDashboardNumbers = function () {
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        if (dashboardCounterFrame) cancelAnimationFrame(dashboardCounterFrame);
+        if (dashboardCounterFrame) return;
         const ids = ['kpiNetPnl','kpiReturnPct','kpiWinRate','kpiWinLossCount','kpiTotalTrades','kpiAvgRatio','kpiAvgWinText','kpiAvgLossText','kpiTotalR','kpiDayStreak','kpiTradeStreak','stripExpectancy','stripSqn','stripDrawdown','stripBestDay','stripWorstDay','edgeScoreValue','retDaily','retWeekly','retMonthly','retTotalTrades','sidebarBalance'];
         const jobs = [];
         ids.forEach(id => {
