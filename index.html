@@ -4408,16 +4408,19 @@
       const overlay = document.getElementById('edgeRefreshOverlay');
       if (!button || !overlay) return;
       window.showEdgeLoading = function (message, duration, subtitle) {
+        // Idempotent: repeated click handlers cannot restart the same loading animation.
+        if (overlay.classList.contains('is-active')) return false;
         const title = overlay.querySelector('.edge-refresh-heading');
         if (title) title.innerHTML = 'Hang tight<span class="edge-refresh-title-accent">...</span>';
         overlay.classList.add('is-active');
         overlay.setAttribute('aria-hidden', 'false');
-        try { if (window.lucide) window.lucide.createIcons(); } catch (e) {}
         if (window.__edgeLoadingTimer) clearTimeout(window.__edgeLoadingTimer);
         if (duration !== 0) window.__edgeLoadingTimer = window.setTimeout(() => window.hideEdgeLoading(), duration || 850);
+        return true;
       };
       window.hideEdgeLoading = function () {
-        if (window.__edgeLoadingTimer) clearTimeout(window.__edgeLoadingTimer);
+        if (window.__edgeLoadingTimer) { clearTimeout(window.__edgeLoadingTimer); window.__edgeLoadingTimer = null; }
+        if (window.__edgeReloadFallback) { clearTimeout(window.__edgeReloadFallback); window.__edgeReloadFallback = null; }
         overlay.classList.remove('is-active');
         overlay.setAttribute('aria-hidden', 'true');
         try { sessionStorage.removeItem('edgeReloadLoading'); } catch (e) {}
@@ -4428,9 +4431,12 @@
         window.showEdgeLoading('Refreshing EDGEZELLA', 0, 'Syncing Your Latest Trades And Performance');
         window.__edgeReloadFallback = window.setTimeout(() => window.hideEdgeLoading(), 12000);
       }
+      let dashboardCounterFrame = 0;
       window.animateDashboardNumbers = function () {
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (dashboardCounterFrame) cancelAnimationFrame(dashboardCounterFrame);
         const ids = ['kpiNetPnl','kpiReturnPct','kpiWinRate','kpiWinLossCount','kpiTotalTrades','kpiAvgRatio','kpiAvgWinText','kpiAvgLossText','kpiTotalR','kpiDayStreak','kpiTradeStreak','stripExpectancy','stripSqn','stripDrawdown','stripBestDay','stripWorstDay','edgeScoreValue','retDaily','retWeekly','retMonthly','retTotalTrades','sidebarBalance'];
+        const jobs = [];
         ids.forEach(id => {
           const el = document.getElementById(id);
           if (!el || el.dataset.counting === '1' || el.children.length) return;
@@ -4442,21 +4448,27 @@
           if (!Number.isFinite(target) || target === 0) return;
           const decimals = (raw.split('.')[1] || '').length;
           const grouping = raw.includes(',') || Math.abs(target) >= 1000;
-          const format = value => new Intl.NumberFormat('en-US', {
+          const formatter = new Intl.NumberFormat('en-US', {
             minimumFractionDigits:decimals, maximumFractionDigits:decimals, useGrouping:grouping
-          }).format(value);
+          });
           el.dataset.counting = '1';
-          const start = performance.now(), duration = 980;
-          const tick = now => {
-            const t = Math.min(1, Math.max(0, (now - start) / duration));
-            const eased = 1 - Math.pow(1 - t, 4);
-            el.textContent = prefix + format(target * eased) + suffix;
-            if (t < 1) requestAnimationFrame(tick);
-            else { el.textContent = finalText; delete el.dataset.counting; }
-          };
-          el.textContent = prefix + format(0) + suffix;
-          requestAnimationFrame(tick);
+          el.textContent = prefix + formatter.format(0) + suffix;
+          jobs.push({el, finalText, prefix, suffix, target, formatter});
         });
+        if (!jobs.length) return;
+        const start = performance.now(), duration = 980;
+        const tick = now => {
+          const t = Math.min(1, Math.max(0, (now - start) / duration));
+          const eased = 1 - Math.pow(1 - t, 4);
+          for (let i = 0; i < jobs.length; i++) {
+            const job = jobs[i];
+            if (t < 1) job.el.textContent = job.prefix + job.formatter.format(job.target * eased) + job.suffix;
+            else { job.el.textContent = job.finalText; delete job.el.dataset.counting; }
+          }
+          if (t < 1) dashboardCounterFrame = requestAnimationFrame(tick);
+          else dashboardCounterFrame = 0;
+        };
+        dashboardCounterFrame = requestAnimationFrame(tick);
       };
       button.addEventListener('click', function () {
         if (button.dataset.refreshing === 'true') return;
