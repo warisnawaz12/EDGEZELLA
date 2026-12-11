@@ -1284,12 +1284,21 @@
             <i data-lucide="trending-down" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i>
           </div>
         </div>
-        <div class="glass-card px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div class="text-[10px] uppercase theme-sub font-semibold">Best / Worst Day</div>
-            <div class="text-xs font-bold mt-0.5"><span id="stripBestDay" class="text-emerald-500">$0</span> <span class="theme-muted">/</span> <span id="stripWorstDay" class="text-rose-500">$0</span></div>
+        <div class="glass-card self-start h-fit px-3.5 py-2.5 flex flex-col gap-2 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[10px] uppercase theme-sub font-semibold tracking-wide">Best / Worst Day</div>
+            <i data-lucide="activity" class="w-4 h-4 text-indigo-400 shrink-0"></i>
           </div>
-          <i data-lucide="activity" class="w-4 h-4 text-indigo-400"></i>
+          <div class="grid grid-cols-2 gap-2 min-w-0">
+            <div class="min-w-0">
+              <div class="text-[9px] uppercase theme-muted font-semibold">Best</div>
+              <div id="stripBestDay" class="text-xs sm:text-sm font-bold text-emerald-500 mt-0.5 truncate">$0</div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[9px] uppercase theme-muted font-semibold">Worst</div>
+              <div id="stripWorstDay" class="text-xs sm:text-sm font-bold text-rose-500 mt-0.5 truncate">$0</div>
+            </div>
+          </div>
         </div>
       </div>
 
