@@ -2166,14 +2166,17 @@
       const profitFactor = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 9.99 : 0);
       const expectancy = total ? netPnl / total : 0;
 
-      let peak = base, cur = base, maxDdPct = 0, highBal = base;
+      let peak = base, cur = base, maxDdAmount = 0, highBal = base;
       for (const t of trades) {
         cur += t.pnl;
         if (cur > peak) peak = cur;
         if (cur > highBal) highBal = cur;
-        const dd = peak > 0 ? ((peak - cur) / peak) * 100 : 0;
-        if (dd > maxDdPct) maxDdPct = dd;
+        const ddAmount = Math.max(0, peak - cur);
+        if (ddAmount > maxDdAmount) maxDdAmount = ddAmount;
       }
+      // EDGEZELLA reports Max Drawdown against the user's original starting balance.
+      // Example: $8.82 drawdown on a $200 start = 4.41%, not 8.82%.
+      const maxDdPct = base > 0 ? (maxDdAmount / base) * 100 : 0;
 
       const mean = expectancy;
       const variance = total > 1 ? trades.reduce((s, t) => s + Math.pow(t.pnl - mean, 2), 0) / total : 0;
@@ -3247,7 +3250,7 @@
         const box = document.getElementById('aiResponseBox');
         if (q === 'edge') box.textContent = `Edge Analysis: Net P&L is ${fmtMoney(m.netPnl)} across ${m.total} trades. Expectancy is ${fmtMoney(m.expectancy)}/trade with a ${m.avgRatio.toFixed(2)} Avg Win/Loss ratio.`;
         else if (q === 'best') box.textContent = `Best Day was ${fmtMoney(m.bestDay)}. Stick to your highest win-rate setups in Playbook and avoid overtrading on choppy days.`;
-        else box.textContent = `Risk Check: Max Balance Drawdown is -${m.maxDdPct.toFixed(2)}%. Keep risk capped at 1% per trade to protect your ${fmtMoney(getBaseBalance() + m.netPnl)} equity.`;
+        else box.textContent = `Risk Check: Max Drawdown is ${fmtMoney(m.maxDdAmount)} (${m.maxDdPct.toFixed(2)}% of starting balance). Keep risk controlled to protect your ${fmtMoney(getBaseBalance() + m.netPnl)} equity.`;
       });
     });
 
