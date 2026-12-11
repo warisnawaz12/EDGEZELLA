@@ -1261,20 +1261,28 @@
           <i data-lucide="award" class="w-4 h-4 text-indigo-400"></i>
         </div>
         <div class="glass-card px-3.5 py-2.5">
-          <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2 mb-2">
             <div class="text-[10px] uppercase theme-sub font-semibold">Drawdown &amp; Loss</div>
-            <button id="drawdownModeToggle" type="button" class="px-2 py-1 rounded-md border theme-border text-[10px] font-bold text-indigo-400 hover:bg-indigo-500/10 transition-all duration-300" aria-label="Switch drawdown values to percentages">%</button>
+            <span class="text-[9px] theme-muted ml-auto">LIVE STATS</span>
           </div>
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[9px] uppercase theme-sub font-semibold">Max Drawdown</div>
-              <div id="stripDrawdown" class="text-sm font-bold text-rose-500 mt-0.5">-$0.00</div>
+          <div class="rounded-lg border theme-border p-2.5 dd-stat-panel">
+            <div class="text-[9px] uppercase theme-sub font-semibold">Maximum Drawdown</div>
+            <div id="stripDrawdown" class="text-lg font-extrabold text-rose-500 mt-0.5 dd-value-pop">-$0.00</div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <div>
+                <div class="text-[8px] uppercase theme-sub font-semibold">Peak-based</div>
+                <div id="stripDrawdownPeakPct" class="text-xs font-bold text-rose-400 mt-0.5">0.00%</div>
+              </div>
+              <div>
+                <div class="text-[8px] uppercase theme-sub font-semibold">Starting balance</div>
+                <div id="stripDrawdownStartPct" class="text-xs font-bold text-rose-400 mt-0.5">0.00%</div>
+              </div>
             </div>
-            <i data-lucide="shield-alert" class="w-4 h-4 text-rose-400 shrink-0"></i>
+            <div class="text-[9px] theme-muted mt-2 leading-relaxed">Peak = highest balance before the drop. Starting = original account balance.</div>
           </div>
           <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t theme-border">
             <div class="min-w-0">
-              <div class="text-[9px] uppercase theme-sub font-semibold">Worst Trade</div>
+              <div class="text-[9px] uppercase theme-sub font-semibold">Worst Trade (single loss)</div>
               <div id="stripWorstTrade" class="text-xs font-bold text-rose-400 mt-0.5">-$0.00</div>
             </div>
             <i data-lucide="trending-down" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i>
@@ -2170,19 +2178,17 @@
       if (strategies.includes(curStr)) strSel.value = curStr;
     }
 
-    let drawdownDisplayMode = 'money';
-
     function updateDrawdownDisplay(m) {
-      const isMoney = drawdownDisplayMode === 'money';
       const ddValue = document.getElementById('stripDrawdown');
+      const peakPct = document.getElementById('stripDrawdownPeakPct');
+      const startPct = document.getElementById('stripDrawdownStartPct');
       const worstValue = document.getElementById('stripWorstTrade');
-      const toggle = document.getElementById('drawdownModeToggle');
-      if (!ddValue || !worstValue || !toggle || !m) return;
-      ddValue.textContent = isMoney ? `-${fmtMoney(m.maxDdAmount)}` : `-${m.maxDdPct.toFixed(2)}%`;
-      worstValue.textContent = isMoney ? `-${fmtMoney(m.worstTradeLoss)}` : `-${m.worstTradeLossPct.toFixed(2)}%`;
-      toggle.textContent = isMoney ? '%' : '$';
-      toggle.setAttribute('aria-label', isMoney ? 'Switch drawdown values to percentages' : 'Switch drawdown values to dollars');
-      [ddValue, worstValue].forEach(el => {
+      if (!ddValue || !peakPct || !startPct || !worstValue || !m) return;
+      ddValue.textContent = `-${fmtMoney(m.maxDdAmount)}`;
+      peakPct.textContent = `${m.maxDdPeakPct.toFixed(2)}%`;
+      startPct.textContent = `${m.maxDdStartPct.toFixed(2)}%`;
+      worstValue.textContent = `-${fmtMoney(m.worstTradeLoss)}`;
+      [ddValue, peakPct, startPct, worstValue].forEach(el => {
         el.classList.remove('dd-value-pop');
         void el.offsetWidth;
         el.classList.add('dd-value-pop');
@@ -2205,17 +2211,17 @@
       const profitFactor = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 9.99 : 0);
       const expectancy = total ? netPnl / total : 0;
 
-      let peak = base, cur = base, maxDdAmount = 0, highBal = base;
+      let peak = base, cur = base, maxDdAmount = 0, maxDdPeakBalance = base, maxDdLowBalance = base, highBal = base;
       for (const t of trades) {
         cur += t.pnl;
         if (cur > peak) peak = cur;
         if (cur > highBal) highBal = cur;
         const ddAmount = Math.max(0, peak - cur);
-        if (ddAmount > maxDdAmount) maxDdAmount = ddAmount;
+        if (ddAmount > maxDdAmount) {\n          maxDdAmount = ddAmount;\n          maxDdPeakBalance = peak;\n          maxDdLowBalance = cur;\n        }
       }
-      // EDGEZELLA reports Max Drawdown against the user's original starting balance.
-      // Example: $8.82 drawdown on a $200 start = 4.41%, not 8.82%.
-      const maxDdPct = base > 0 ? (maxDdAmount / base) * 100 : 0;
+      // Show the same peak-to-trough drawdown against BOTH reference balances.
+      const maxDdPeakPct = maxDdPeakBalance > 0 ? (maxDdAmount / maxDdPeakBalance) * 100 : 0;
+      const maxDdStartPct = base > 0 ? (maxDdAmount / base) * 100 : 0;
       const worstTradeLoss = losses.length ? Math.max(...losses.map(t => Math.abs(t.pnl))) : 0;
       const worstTradeLossPct = base > 0 ? (worstTradeLoss / base) * 100 : 0;
 
@@ -2274,7 +2280,7 @@
         total, wins: wins.length, losses: losses.length, netPnl, totalR, todayR, weekR,
         winRate, avgWin, avgLoss, avgRatio, profitFactor, expectancy,
         curTradeStreak, curDayStreak, maxWinStreak, dailyMap, sortedDays,
-        maxDdAmount, maxDdPct, worstTradeLoss, worstTradeLossPct, highBal, sqn, bestDay, worstDay,
+        maxDdAmount, maxDdPeakPct, maxDdStartPct, maxDdPeakBalance, maxDdLowBalance, worstTradeLoss, worstTradeLossPct, highBal, sqn, bestDay, worstDay,
         edgeScore, radarScores: [Math.round(wrScore), Math.round(pfScore), Math.round(rrScore), Math.round(recScore), Math.round(consScore)]
       };
     }
@@ -3284,10 +3290,6 @@
       document.getElementById('aiModal').classList.remove('hidden');
     });
     document.getElementById('closeAiModalBtn').addEventListener('click', () => document.getElementById('aiModal').classList.add('hidden'));
-    document.getElementById('drawdownModeToggle').addEventListener('click', () => {
-      drawdownDisplayMode = drawdownDisplayMode === 'money' ? 'percent' : 'money';
-      updateDrawdownDisplay(computeMetrics(getFilteredTrades()));
-    });
     document.querySelectorAll('.ai-prompt-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const m = computeMetrics(getFilteredTrades());
@@ -3295,7 +3297,7 @@
         const box = document.getElementById('aiResponseBox');
         if (q === 'edge') box.textContent = `Edge Analysis: Net P&L is ${fmtMoney(m.netPnl)} across ${m.total} trades. Expectancy is ${fmtMoney(m.expectancy)}/trade with a ${m.avgRatio.toFixed(2)} Avg Win/Loss ratio.`;
         else if (q === 'best') box.textContent = `Best Day was ${fmtMoney(m.bestDay)}. Stick to your highest win-rate setups in Playbook and avoid overtrading on choppy days.`;
-        else box.textContent = `Risk Check: Max Drawdown is ${fmtMoney(m.maxDdAmount)} (${m.maxDdPct.toFixed(2)}% of starting balance). Keep risk controlled to protect your ${fmtMoney(getBaseBalance() + m.netPnl)} equity.`;
+        else box.textContent = `Risk Check: Max Drawdown is ${fmtMoney(m.maxDdAmount)} (${m.maxDdPeakPct.toFixed(2)}% peak-based; ${m.maxDdStartPct.toFixed(2)}% of starting balance). Keep risk controlled to protect your ${fmtMoney(getBaseBalance() + m.netPnl)} equity.`;
       });
     });
 
