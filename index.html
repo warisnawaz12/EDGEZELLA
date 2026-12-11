@@ -2211,7 +2211,11 @@
         if (cur > peak) peak = cur;
         if (cur > highBal) highBal = cur;
         const ddAmount = Math.max(0, peak - cur);
-        if (ddAmount > maxDdAmount) {\n          maxDdAmount = ddAmount;\n          maxDdPeakBalance = peak;\n          maxDdLowBalance = cur;\n        }
+        if (ddAmount > maxDdAmount) {
+          maxDdAmount = ddAmount;
+          maxDdPeakBalance = peak;
+          maxDdLowBalance = cur;
+        }
       }
       // Peak-based maximum drawdown: peak-to-trough decline as a percentage of the peak.
       const maxDdPeakPct = maxDdPeakBalance > 0 ? (maxDdAmount / maxDdPeakBalance) * 100 : 0;
