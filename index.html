@@ -2980,6 +2980,28 @@
         if (!groups.has(key)) groups.set(key, { account, month, trades: [] });
         groups.get(key).trades.push(row);
       });
+      // Reconcile saved archive rows against the current cloud trade history.
+      // This removes stale monthly cards when the last trade in a month/account is deleted.
+      const { data: existingArchives, error: archiveReadError } = await sbClient
+        .from('trade_monthly_archives')
+        .select('account_type,month_start')
+        .eq('user_id', currentUser.id);
+      if (archiveReadError) {
+        console.warn('Monthly archive reconciliation skipped:', archiveReadError.message);
+        return;
+      }
+      for (const saved of (existingArchives || [])) {
+        const savedMonth = String(saved.month_start || '').slice(0, 7);
+        const savedKey = String(saved.account_type || '').toUpperCase() + '|' + savedMonth;
+        if (!groups.has(savedKey)) {
+          const { error: staleDeleteError } = await sbClient.from('trade_monthly_archives')
+            .delete()
+            .eq('user_id', currentUser.id)
+            .eq('account_type', saved.account_type)
+            .eq('month_start', saved.month_start);
+          if (staleDeleteError) console.warn('Stale monthly archive removal failed:', staleDeleteError.message);
+        }
+      }
       const archiveNow = new Date();
       const currentMonth = archiveNow.getFullYear() + '-' + String(archiveNow.getMonth() + 1).padStart(2, '0');
       for (const group of groups.values()) {
@@ -3938,11 +3960,33 @@
       }
     });
 
-    const _origDeleteTrade = window.deleteTrade;
     window.deleteTrade = async function(id) {
-      _origDeleteTrade(id);
-      if (sbClient && currentUser && id && !String(id).startsWith('t_')) {
-        try { await sbClient.from('trades').delete().eq('id', id); } catch (e) {}
+      const tradeId = String(id || '');
+      const isCloudTrade = !!(sbClient && currentUser && UUID_RE.test(tradeId));
+      // Delete the cloud row first so a failed request never silently removes the local copy.
+      if (isCloudTrade) {
+        try {
+          const { error } = await sbClient.from('trades').delete()
+            .eq('id', tradeId)
+            .eq('user_id', currentUser.id);
+          if (error) {
+            showToast('Trade delete failed: ' + error.message);
+            return;
+          }
+        } catch (err) {
+          showToast('Trade delete failed. Please try again.');
+          return;
+        }
+      }
+      state.trades = state.trades.filter(t => String(t.id) !== tradeId);
+      saveState();
+      renderAll();
+      if (isCloudTrade) {
+        await saveMonthlyAccountArchives();
+        await renderAccountArchives();
+        showToast('Trade deleted and monthly archive updated');
+      } else {
+        showToast('Trade deleted');
       }
     };
     const _origDeleteNote = window.deleteNote;
