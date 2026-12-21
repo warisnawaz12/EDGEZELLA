@@ -3046,6 +3046,21 @@
       }
     }
 
+    let monthlyArchiveRolloverTimer = null;
+    function scheduleMonthlyArchiveRollover() {
+      if (monthlyArchiveRolloverTimer) clearTimeout(monthlyArchiveRolloverTimer);
+      const now = new Date();
+      const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 5);
+      const delay = Math.max(1000, nextMonth.getTime() - now.getTime());
+      monthlyArchiveRolloverTimer = setTimeout(async () => {
+        // Finalize both DEMO and REAL month records at the calendar-month rollover.
+        // If the browser was closed, the next successful login sync performs the same check.
+        await saveMonthlyAccountArchives();
+        await renderAccountArchives();
+        scheduleMonthlyArchiveRollover();
+      }, delay);
+    }
+
     function renderArchiveMonthCard(archive, index) {
       const summary = archive.summary || {};
       const trades = Array.isArray(archive.trades) ? archive.trades : [];
@@ -3800,8 +3815,10 @@
           _lastSyncedUserId = user.id;
           await pullFromSupabase();
         }
+        scheduleMonthlyArchiveRollover();
         if (window.hideEdgeLoading) window.hideEdgeLoading();
       } else {
+        if (monthlyArchiveRolloverTimer) { clearTimeout(monthlyArchiveRolloverTimer); monthlyArchiveRolloverTimer = null; }
         _lastSyncedUserId = null;
         document.getElementById('authBtnLabel').textContent = 'Sign In';
         document.getElementById('authForm').classList.remove('hidden');
