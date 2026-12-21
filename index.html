@@ -3049,25 +3049,56 @@
       const firstDay = new Date(year, month, 1).getDay();
       const days = new Date(year, month + 1, 0).getDate();
       const cells = [];
-      for (let i = 0; i < firstDay; i++) cells.push('<div class="min-h-[48px] rounded-md theme-card opacity-30"></div>');
+      for (let i = 0; i < firstDay; i++) cells.push('<div class="min-h-[44px] rounded-md theme-card opacity-30"></div>');
       for (let day = 1; day <= days; day++) {
         const key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
         const pnl = Number(daily[key]) || 0;
         const hasTrade = Object.prototype.hasOwnProperty.call(daily, key);
         const tone = !hasTrade ? 'theme-card theme-sub' : pnl >= 0 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-400 border border-rose-500/20';
-        cells.push('<div class="min-h-[48px] rounded-md p-1.5 ' + tone + '"><div class="text-[10px] font-bold">' + day + '</div>' + (hasTrade ? '<div class="text-[9px] font-semibold mt-1">' + (pnl >= 0 ? '+' : '') + fmtMoney(pnl) + '</div>' : '') + '</div>');
+        cells.push('<div class="min-h-[44px] rounded-md p-1.5 ' + tone + '"><div class="text-[10px] font-bold">' + day + '</div>' + (hasTrade ? '<div class="text-[9px] font-semibold mt-1">' + (pnl >= 0 ? '+' : '') + fmtMoney(pnl) + '</div>' : '') + '</div>');
       }
       const tradeRows = trades.slice().reverse().map(t =>
         '<tr class="border-t theme-border"><td class="py-2 pr-2 text-[10px] theme-sub">' + archiveEscape(t.date) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.symbol) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.side) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.outcome || '') + '</td><td class="py-2 px-2 text-[10px] theme-text text-right">' + (Number(t.r_multiple) >= 0 ? '+' : '') + (Number(t.r_multiple) || 0).toFixed(2) + 'R</td><td class="py-2 pl-2 text-[10px] text-right font-bold ' + (Number(t.pnl) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(t.pnl) || 0) + '</td></tr>'
       ).join('');
-      return '<article class="glass-card p-4 space-y-4 anim-fade-up" style="animation-delay:' + (index * 70) + 'ms">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-sm font-black theme-text">' + archiveEscape(archive.month_label) + ' — ' + archiveEscape(archive.account_type) + ' TRACK RECORD</div><div class="text-[10px] theme-sub mt-1">' + (archive.finalized ? 'MONTH FINALIZED' : 'LIVE MONTH · UPDATES WITH EACH SYNC') + ' · ' + (Number(archive.trade_count) || 0) + ' trades saved</div></div><span class="text-[9px] px-2 py-1 rounded-full ' + (archive.finalized ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400') + '">' + (archive.finalized ? 'SAVED' : 'IN PROGRESS') + '</span></div>' +
+      const title = archiveEscape(archive.month_label) + ' — ' + archiveEscape(archive.account_type) + ' TRACK RECORD';
+      return '<details class="glass-card overflow-hidden anim-fade-up group" style="animation-delay:' + (index * 65) + 'ms">' +
+        '<summary class="list-none cursor-pointer p-4 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">' +
+          '<div class="min-w-0"><div class="text-sm sm:text-base font-black theme-text tracking-wide">' + title + '</div>' +
+          '<div class="text-[10px] theme-sub mt-1">' + (archive.finalized ? 'MONTH FINALIZED' : 'LIVE MONTH · UPDATES WITH EACH SYNC') + ' · ' + (Number(archive.trade_count) || 0) + ' trades saved</div>' +
+          '<div class="text-sm font-extrabold mt-2 ' + ((Number(summary.total_pnl)||0) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(summary.total_pnl)||0) + ' <span class="text-[10px] font-semibold theme-sub">NET P&L</span></div></div>' +
+          '<div class="flex flex-col items-end gap-2 shrink-0"><span class="text-[9px] px-2 py-1 rounded-full ' + (archive.finalized ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400') + '">' + (archive.finalized ? 'SAVED' : 'IN PROGRESS') + '</span><span class="text-xs accent-text font-bold group-open:rotate-180 transition-transform">⌄</span></div>' +
+        '</summary><div class="px-4 pb-4 pt-1 space-y-4 archive-month-content">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[10px] uppercase tracking-[.18em] theme-sub font-bold">EDGEZELLA PRO · MONTHLY PERFORMANCE REPORT</div><button type="button" data-archive-export="' + index + '" class="px-3 py-2 rounded-lg text-[10px] font-black text-white bg-orange-500 hover:bg-orange-400 transition-colors">↓ SAVE / PRINT REPORT</button></div>' +
         '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
         [['Net P&L',fmtMoney(Number(summary.total_pnl)||0)],['Win Rate',(Number(summary.win_rate)||0).toFixed(1)+'%'],['Wins / Losses',(summary.wins||0)+' / '+(summary.losses||0)],['Net R',(Number(summary.net_r)||0).toFixed(2)+'R'],['Total Trades',summary.total_trades||0],['Breakeven',summary.breakeven||0],['Average R',(Number(summary.average_r)||0).toFixed(2)+'R'],['Max Drawdown',fmtMoney(Number(summary.max_drawdown)||0)]]
         .map(([label,value]) => '<div class="theme-card border theme-border rounded-lg p-3"><div class="text-[9px] uppercase theme-sub">' + label + '</div><div class="text-sm font-extrabold theme-text mt-1">' + value + '</div></div>').join('') +
-        '</div><div><div class="text-xs font-bold theme-text mb-2">P&L Calendar</div><div class="grid grid-cols-7 gap-1 mb-1">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => '<div class="text-center text-[9px] theme-sub">' + d + '</div>').join('') + '</div><div class="grid grid-cols-7 gap-1">' + cells.join('') + '</div></div>' +
-        '<div class="h-44"><div class="text-xs font-bold theme-text mb-2">Equity Curve</div><canvas id="archive-equity-' + index + '"></canvas></div>' +
-        '<details class="border-t theme-border pt-3"><summary class="cursor-pointer text-xs font-semibold accent-text">View complete trade list (' + trades.length + ')</summary><div class="overflow-x-auto mt-2"><table class="w-full min-w-[480px]"><thead><tr class="text-[9px] uppercase theme-sub text-left"><th>Date</th><th>Symbol</th><th>Side</th><th>Outcome</th><th class="text-right">R</th><th class="text-right">P&L</th></tr></thead><tbody>' + (tradeRows || '<tr><td colspan="6" class="py-3 text-xs theme-sub">No trades saved.</td></tr>') + '</tbody></table></div></details></article>';
+        '</div><div><div class="text-xs font-bold theme-text mb-2">P&L CALENDAR</div><div class="grid grid-cols-7 gap-1 mb-1">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => '<div class="text-center text-[9px] theme-sub">' + d + '</div>').join('') + '</div><div class="grid grid-cols-7 gap-1">' + cells.join('') + '</div></div>' +
+        '<div class="h-44"><div class="text-xs font-bold theme-text mb-2">EQUITY CURVE</div><canvas id="archive-equity-' + index + '"></canvas></div>' +
+        '<details class="border-t theme-border pt-3"><summary class="cursor-pointer text-xs font-semibold accent-text">View complete trade list (' + trades.length + ')</summary><div class="overflow-x-auto mt-2"><table class="w-full min-w-[480px]"><thead><tr class="text-[9px] uppercase theme-sub text-left"><th>Date</th><th>Symbol</th><th>Side</th><th>Outcome</th><th class="text-right">R</th><th class="text-right">P&L</th></tr></thead><tbody>' + (tradeRows || '<tr><td colspan="6" class="py-3 text-xs theme-sub">No trades saved.</td></tr>') + '</tbody></table></div></details></div></details>';
+    }
+
+    function openArchivePrintReport(index) {
+      const archive = (window._edgezellaArchiveReports || [])[Number(index)];
+      if (!archive) return;
+      const summary = archive.summary || {};
+      const trades = Array.isArray(archive.trades) ? archive.trades.slice().reverse() : [];
+      const daily = summary.daily_pnl || {};
+      const monthDate = new Date(String(archive.month_start).slice(0, 10) + 'T12:00:00');
+      const year = monthDate.getFullYear(), month = monthDate.getMonth();
+      const firstDay = new Date(year, month, 1).getDay(), days = new Date(year, month + 1, 0).getDate();
+      const calendar = [];
+      for (let i = 0; i < firstDay; i++) calendar.push('<div class="day blank"></div>');
+      for (let day = 1; day <= days; day++) {
+        const key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const has = Object.prototype.hasOwnProperty.call(daily, key), pnl = Number(daily[key]) || 0;
+        calendar.push('<div class="day ' + (has ? (pnl >= 0 ? 'positive' : 'negative') : '') + '"><b>' + day + '</b>' + (has ? '<span>' + (pnl >= 0 ? '+' : '') + fmtMoney(pnl) + '</span>' : '') + '</div>');
+      }
+      const metrics = [['NET P&L',fmtMoney(Number(summary.total_pnl)||0)],['WIN RATE',(Number(summary.win_rate)||0).toFixed(1)+'%'],['WINS / LOSSES',(summary.wins||0)+' / '+(summary.losses||0)],['NET R',(Number(summary.net_r)||0).toFixed(2)+'R'],['TOTAL TRADES',summary.total_trades||0],['BREAKEVEN',summary.breakeven||0],['AVERAGE R',(Number(summary.average_r)||0).toFixed(2)+'R'],['MAX DRAWDOWN',fmtMoney(Number(summary.max_drawdown)||0)]];
+      const rows = trades.map(t => '<tr><td>' + archiveEscape(t.date) + '</td><td>' + archiveEscape(t.symbol) + '</td><td>' + archiveEscape(t.side) + '</td><td>' + archiveEscape(t.outcome || '') + '</td><td>' + (Number(t.r_multiple)||0).toFixed(2) + 'R</td><td class="' + (Number(t.pnl)>=0?'green':'red') + '">' + fmtMoney(Number(t.pnl)||0) + '</td></tr>').join('');
+      const report = window.open('', '_blank');
+      if (!report) { showToast('Allow pop-ups to save or print this report'); return; }
+      report.document.write('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>EDGEZELLA PRO — ' + archiveEscape(archive.month_label) + '</title><style>*{box-sizing:border-box}body{margin:0;padding:32px;background:#080b13;color:#eef2ff;font:14px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}.sheet{max-width:900px;margin:auto;border:1px solid #30384b;border-radius:18px;padding:30px;background:linear-gradient(145deg,#111827,#090d16)}.brand{color:#fb923c;font-size:12px;font-weight:900;letter-spacing:.24em}.rule{height:2px;background:linear-gradient(90deg,#f97316,transparent);margin:16px 0 24px}h1{font-size:27px;margin:0 0 7px;letter-spacing:.02em}.sub{color:#9ca3af;font-size:11px;letter-spacing:.12em}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0}.metric{padding:14px;border:1px solid #30384b;background:#151c2b;border-radius:10px}.metric small{display:block;color:#9ca3af;font-size:9px;letter-spacing:.12em}.metric b{display:block;margin-top:7px;font-size:17px}.green{color:#10b981}.red{color:#fb7185}h2{font-size:13px;letter-spacing:.16em;margin:24px 0 10px}.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.weekday{text-align:center;color:#9ca3af;font-size:10px;padding:5px}.day{min-height:48px;padding:6px;border-radius:6px;background:#151c2b;font-size:10px}.day span{display:block;margin-top:5px;font-size:9px}.positive{background:#063b32;color:#34d399}.negative{background:#451b2a;color:#fb7185}.blank{opacity:.2}table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #30384b}th{color:#9ca3af;font-size:9px;letter-spacing:.1em}.footer{margin-top:30px;padding-top:14px;border-top:1px solid #30384b;color:#9ca3af;font-size:9px;letter-spacing:.12em;display:flex;justify-content:space-between}.actions{max-width:900px;margin:0 auto 18px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:8px;padding:11px 15px;background:#f97316;color:white;font-weight:800}@media(max-width:600px){body{padding:10px}.sheet{padding:16px}.metrics{grid-template-columns:repeat(2,1fr)}h1{font-size:21px}}@media print{body{padding:0;background:#080b13!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.actions{display:none}.sheet{border:0;border-radius:0;max-width:none;min-height:100vh}.calendar,.metrics,table{break-inside:avoid}}</style></head><body><div class="actions"><button onclick="window.print()">SAVE / PRINT PDF</button></div><main class="sheet"><div class="brand">EDGEZELLA PRO</div><div class="rule"></div><h1>' + archiveEscape(archive.month_label) + ' — ' + archiveEscape(archive.account_type) + '</h1><div class="sub">MONTHLY TRADING PERFORMANCE REPORT · ' + (archive.finalized ? 'FINALIZED' : 'LIVE REPORT') + '</div><section class="metrics">' + metrics.map(m => '<div class="metric"><small>' + m[0] + '</small><b>' + m[1] + '</b></div>').join('') + '</section><h2>MONTHLY P&L CALENDAR</h2><div class="calendar">' + ['SUN','MON','TUE','WED','THU','FRI','SAT'].map(d => '<div class="weekday">' + d + '</div>').join('') + calendar.join('') + '</div><h2>COMPLETE TRADE RECORD</h2><table><thead><tr><th>DATE</th><th>SYMBOL</th><th>SIDE</th><th>OUTCOME</th><th>R MULTIPLE</th><th>P&L</th></tr></thead><tbody>' + (rows || '<tr><td colspan="6">No trades recorded.</td></tr>') + '</tbody></table><div class="footer"><span>EDGEZELLA PRO · PRIVATE TRADING JOURNAL</span><span>' + archiveEscape(archive.account_type) + ' ACCOUNT · ' + archiveEscape(archive.month_label) + '</span></div></main></body></html>');
+      report.document.close();
     }
 
     async function renderAccountArchives() {
@@ -3087,6 +3118,7 @@
       const archives = data || [];
       archiveSelectedAccount = state.activeAccount;
       const filtered = archives.filter(a => a.account_type === archiveSelectedAccount);
+      window._edgezellaArchiveReports = filtered;
       host.innerHTML = '<div class="flex gap-2">' +
         ['DEMO','REAL'].map(account => '<button type="button" data-archive-account="' + account + '" class="flex-1 px-4 py-3 rounded-lg border text-xs font-black ' + (archiveSelectedAccount === account ? 'bg-indigo-600 border-indigo-500 text-white' : 'theme-card theme-border theme-text') + '">' + account + ' ARCHIVES</button>').join('') +
         '</div>' +
@@ -3096,6 +3128,9 @@
       host.querySelectorAll('[data-archive-account]').forEach(button => button.addEventListener('click', () => {
         archiveSelectedAccount = button.dataset.archiveAccount;
         renderAccountArchives();
+      }));
+      host.querySelectorAll('[data-archive-export]').forEach(button => button.addEventListener('click', () => {
+        openArchivePrintReport(button.dataset.archiveExport);
       }));
       archivePerformanceCharts.forEach(chart => { try { chart.destroy(); } catch (e) {} });
       archivePerformanceCharts = [];
