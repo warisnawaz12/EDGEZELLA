@@ -2984,12 +2984,15 @@
       // This removes stale monthly cards when the last trade in a month/account is deleted.
       const { data: existingArchives, error: archiveReadError } = await sbClient
         .from('trade_monthly_archives')
-        .select('account_type,month_start')
+        .select('account_type,month_start,finalized,finalized_at')
         .eq('user_id', currentUser.id);
       if (archiveReadError) {
         console.warn('Monthly archive reconciliation skipped:', archiveReadError.message);
         return;
       }
+      const existingArchiveMap = new Map((existingArchives || []).map(saved => [
+        String(saved.account_type || '').toUpperCase() + '|' + String(saved.month_start || '').slice(0, 7), saved
+      ]));
       for (const saved of (existingArchives || [])) {
         const savedMonth = String(saved.month_start || '').slice(0, 7);
         const savedKey = String(saved.account_type || '').toUpperCase() + '|' + savedMonth;
@@ -3031,7 +3034,10 @@
             strategy: t.strategy || '', notes: t.notes || '', source: t.source || 'manual'
           })),
           finalized,
-          finalized_at: finalized ? new Date().toISOString() : null,
+          // Keep the original save timestamp once a month has been finalized.
+          finalized_at: finalized
+            ? (existingArchiveMap.get(group.account + '|' + group.month)?.finalized_at || new Date().toISOString())
+            : null,
           updated_at: new Date().toISOString()
         };
         const { error: upsertError } = await sbClient.from('trade_monthly_archives')
@@ -3060,11 +3066,11 @@
       const tradeRows = trades.slice().reverse().map(t =>
         '<tr class="border-t theme-border"><td class="py-2 pr-2 text-[10px] theme-sub">' + archiveEscape(t.date) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.symbol) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.side) + '</td><td class="py-2 px-2 text-[10px] theme-text">' + archiveEscape(t.outcome || '') + '</td><td class="py-2 px-2 text-[10px] theme-text text-right">' + (Number(t.r_multiple) >= 0 ? '+' : '') + (Number(t.r_multiple) || 0).toFixed(2) + 'R</td><td class="py-2 pl-2 text-[10px] text-right font-bold ' + (Number(t.pnl) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(t.pnl) || 0) + '</td></tr>'
       ).join('');
-      const title = archiveEscape(archive.month_label) + ' — ' + archiveEscape(archive.account_type) + ' TRACK RECORD';
+      const title = archiveEscape(archive.month_label) + ' — ' + archiveEscape(archive.account_type) + ' ACCOUNT';
       return '<details class="glass-card overflow-hidden anim-fade-up group" style="animation-delay:' + (index * 65) + 'ms">' +
         '<summary class="list-none cursor-pointer p-4 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">' +
           '<div class="min-w-0"><div class="text-sm sm:text-base font-black theme-text tracking-wide">' + title + '</div>' +
-          '<div class="text-[10px] theme-sub mt-1">' + (archive.finalized ? 'MONTH FINALIZED' : 'LIVE MONTH · UPDATES WITH EACH SYNC') + ' · ' + (Number(archive.trade_count) || 0) + ' trades saved</div>' +
+          '<div class="text-[10px] theme-sub mt-1">' + (archive.finalized ? 'SAVED' : 'IN PROGRESS · UPDATES WITH EACH SYNC') + ' · ' + (Number(archive.trade_count) || 0) + ' trades saved</div>' +
           '<div class="text-sm font-extrabold mt-2 ' + ((Number(summary.total_pnl)||0) >= 0 ? 'text-emerald-400' : 'text-rose-400') + '">' + fmtMoney(Number(summary.total_pnl)||0) + ' <span class="text-[10px] font-semibold theme-sub">NET P&L</span></div></div>' +
           '<div class="flex flex-col items-end gap-2 shrink-0"><span class="text-[9px] px-2 py-1 rounded-full ' + (archive.finalized ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400') + '">' + (archive.finalized ? 'SAVED' : 'IN PROGRESS') + '</span><span class="text-xs accent-text font-bold group-open:rotate-180 transition-transform">⌄</span></div>' +
         '</summary><div class="px-4 pb-4 pt-1 space-y-4 archive-month-content">' +
